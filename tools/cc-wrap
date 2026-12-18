@@ -14,6 +14,8 @@
 # Their Windows target also assumes an x86 PC and adds x86-only options
 # (-msse2, -march=i686...), which clang refuses for Arm64. Those are dropped
 # too, the same way the Makefiles' Android arm64 targets never add them.
+#
+# An -I folder that holds a file named "version" becomes -idirafter (below).
 cc="$1"; shift
 args=()
 drop_next=0   # "-Wl,--version-script" "-Wl,link.T": the file comes next
@@ -27,6 +29,13 @@ for a in "$@"; do
       -march=arm*|-mtune=arm*|-mcpu=*) ;;
       -march=*|-mtune=*) continue ;;
     esac
+    # An include folder holding a file named "version" (ScummVM's bundled
+    # libmad) hides libc++'s own <version> header, which every libc++ header
+    # includes, and breaks all of them. Searched after the system folders
+    # instead, its other headers are still found.
+    if [[ $a == -I?* && -f ${a#-I}/version ]]; then
+      args+=(-idirafter "${a#-I}"); continue
+    fi
     args+=("$a"); continue
   fi
   IFS=, read -ra parts <<< "${a#-Wl,}"

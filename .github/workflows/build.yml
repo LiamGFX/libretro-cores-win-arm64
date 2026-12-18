@@ -70,13 +70,31 @@ jobs:
 
       # MSYS2 for every core: clang builds use its Arm64 toolchain, and the
       # Visual Studio make builds still need its GNU make and shell tools.
+      # On some runners MSYS2's first-run keyring setup stops part way, and
+      # pacman then rejects every package database ("unknown trust"); the
+      # same setup runs once more if the first try fails.
       - uses: msys2/setup-msys2@v2
         id: msys2
+        continue-on-error: true
         with:
           msystem: CLANGARM64
           update: true
+          # diffutils: cmp, used by ScummVM's configure scripts.
           install: >-
-            git make zip
+            git make zip diffutils
+            mingw-w64-clang-aarch64-toolchain
+            mingw-w64-clang-aarch64-cmake
+            mingw-w64-clang-aarch64-ninja
+
+      - uses: msys2/setup-msys2@v2
+        id: msys2_retry
+        if: steps.msys2.outcome == 'failure'
+        with:
+          msystem: CLANGARM64
+          update: true
+          # diffutils: cmp, used by ScummVM's configure scripts.
+          install: >-
+            git make zip diffutils
             mingw-w64-clang-aarch64-toolchain
             mingw-w64-clang-aarch64-cmake
             mingw-w64-clang-aarch64-ninja
@@ -154,7 +172,7 @@ jobs:
           SRC: cores\${{ matrix.core }}\${{ steps.recipe.outputs.dir }}
           MAKEFILE: ${{ steps.recipe.outputs.makefile }}
           EXTRA: ${{ steps.recipe.outputs.extra }}
-          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+          MSYS2_ROOT: ${{ steps.msys2_retry.outputs.msys2-location || steps.msys2.outputs.msys2-location }}
         run: |
           call tools\vs-arm64.cmd || exit /b 1
           rem MSYS2's make and shell tools go last on PATH, so cl.exe and

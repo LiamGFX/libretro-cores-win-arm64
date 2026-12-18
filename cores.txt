@@ -33,16 +33,16 @@ freeintv|https://github.com/libretro/FreeIntv|make|.|Makefile|
 mednafen_pce_fast|https://github.com/libretro/beetle-pce-fast-libretro|make|.|Makefile|
 mednafen_supergrafx|https://github.com/libretro/beetle-supergrafx-libretro|make|.|Makefile|
 # The Arm64 dynarec, as on Android (its Windows target only picks x86 ones).
-mupen64plus_next|https://github.com/libretro/mupen64plus-libretro-nx|make|.|Makefile|
+mupen64plus_next|https://github.com/libretro/mupen64plus-libretro-nx|make|.|Makefile|ARCH=aarch64 WITH_DYNAREC=
 fceumm|https://github.com/libretro/libretro-fceumm|make|.|Makefile.libretro|
 gambatte|https://github.com/libretro/gambatte-libretro|make|.|Makefile|
 # Ignore MSYS2's zlib/libpng DLLs: mGBA then builds its own copies in.
-mgba|https://github.com/libretro/mgba|cmake|.||-DBUILD_LIBRETRO=ON -DSKIP_LIBRARY=ON -DBUILD_QT=OFF -DBUILD_SDL=OFF -DBUILD_SHARED=OFF -DUSE_FFMPEG=OFF -DCMAKE_DISABLE_FIND_PACKAGE_ZLIB=ON -DCMAKE_DISABLE_FIND_PACKAGE_PNG=ON
+mgba|https://github.com/libretro/mgba|cmake|.||-DBUILD_LIBRETRO=ON -DSKIP_LIBRARY=ON -DBUILD_QT=OFF -DBUILD_SDL=OFF -DBUILD_SHARED=OFF -DUSE_FFMPEG=OFF -DZLIB_USE_STATIC_LIBS=ON -DCMAKE_DISABLE_FIND_PACKAGE_PNG=ON
 snes9x|https://github.com/libretro/snes9x|make|libretro|Makefile|
 mednafen_vb|https://github.com/libretro/beetle-vb-libretro|make|.|Makefile|
 # Dolphin supports only Visual Studio on Windows (its fork's own Windows CI
 # is a Visual Studio CMake build).
-dolphin|https://github.com/libretro/dolphin|vs-cmake|.||-DLIBRETRO=ON
+dolphin|https://github.com/libretro/dolphin|vs-cmake|.||-DLIBRETRO=ON -DCMAKE_CXX_FLAGS_INIT=/wd4065
 opera|https://github.com/libretro/opera-libretro|make|.|Makefile|
 # std::atomic used without <atomic>, which newer libc++ no longer pulls in.
 same_cdi|https://github.com/libretro/same_cdi|make|.|Makefile.libretro|SV_CXXFLAGS=-includeatomic
