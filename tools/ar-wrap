@@ -15,11 +15,19 @@ fi
 # ScummVM's libdeps.a lists thousands of objects ("Argument list too long").
 # Past a safe length, the arguments go to llvm-ar in a response file (@file),
 # one quoted argument per line, which it reads as if typed.
+# MSYS2 turns /d/... paths into D:/... only on a command line, not inside a
+# file, so the paths are converted with cygpath first (one call for all).
 args="$*"
 if (( ${#args} > 30000 )); then
-  rsp=$(mktemp)
-  trap 'rm -f "$rsp"' EXIT
-  printf '"%s"\n' "$@" > "$rsp"
+  tmp=$(mktemp)
+  trap 'rm -f "$tmp"' EXIT
+  if command -v cygpath >/dev/null; then
+    cygpath -m "$@" | while IFS= read -r a; do printf '"%s"\n' "$a"; done > "$tmp"
+    rsp=$(cygpath -m "$tmp")
+  else
+    printf '"%s"\n' "$@" > "$tmp"
+    rsp=$tmp
+  fi
   llvm-ar "@$rsp"
   exit
 fi
