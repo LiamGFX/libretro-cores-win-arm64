@@ -11,4 +11,16 @@
 if [[ $1 == *.a || $1 == *.lib ]]; then
   set -- cru "$@"
 fi
+# A Windows program's command line is limited to 32767 characters, and
+# ScummVM's libdeps.a lists thousands of objects ("Argument list too long").
+# Past a safe length, the arguments go to llvm-ar in a response file (@file),
+# one quoted argument per line, which it reads as if typed.
+args="$*"
+if (( ${#args} > 30000 )); then
+  rsp=$(mktemp)
+  trap 'rm -f "$rsp"' EXIT
+  printf '"%s"\n' "$@" > "$rsp"
+  llvm-ar "@$rsp"
+  exit
+fi
 exec llvm-ar "$@"
