@@ -33,7 +33,7 @@ freeintv|https://github.com/libretro/FreeIntv|make|.|Makefile|
 mednafen_pce_fast|https://github.com/libretro/beetle-pce-fast-libretro|make|.|Makefile|
 mednafen_supergrafx|https://github.com/libretro/beetle-supergrafx-libretro|make|.|Makefile|
 # The Arm64 dynarec, as on Android (its Windows target only picks x86 ones).
-mupen64plus_next|https://github.com/libretro/mupen64plus-libretro-nx|make|.|Makefile|WITH_DYNAREC=aarch64
+mupen64plus_next|https://github.com/libretro/mupen64plus-libretro-nx|make|.|Makefile|
 fceumm|https://github.com/libretro/libretro-fceumm|make|.|Makefile.libretro|
 gambatte|https://github.com/libretro/gambatte-libretro|make|.|Makefile|
 # Ignore MSYS2's zlib/libpng DLLs: mGBA then builds its own copies in.
