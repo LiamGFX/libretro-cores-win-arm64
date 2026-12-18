@@ -31,6 +31,7 @@ Each is explained where it is made.
 | `build.yml` | MSYS2 setup runs again if it fails | Its first-run keyring setup sometimes stops part way ("unknown trust") |
 | `build.yml` | Core clone retried 4 times, 30-60 s apart | GitHub sometimes refuses a clone (403) while many jobs clone at once |
 | `build.yml` | Applies `patches/<core>.patch` after fetching a core | Our fixes to a core's source, explained in `patches/README.md` |
+| `build.yml` | Downloads the pinned ANGLE build for cores built for OpenGL ES, and lets only those import ANGLE's libEGL.dll/libGLESv2.dll | Windows on Arm has no native OpenGL driver; mdex runs those cores through ANGLE |
 | `build.yml` | `diffutils` installed | ScummVM's configure scripts use `cmp` |
 
 ## Fixes that change what a core can do
@@ -41,4 +42,5 @@ and speed as on other platforms.
 | Core | Setting | Effect |
 | --- | --- | --- |
 | mupen64plus_next | `patches/mupen64plus_next.patch` | Its Arm64 CPU dynarec and paraLLEl RSP JIT get Windows support (x18, code memory, cache flush, COFF symbols); upstream's are Linux/Android-only. Same features and speed as Android once tested on a device. |
+| mupen64plus_next | `GLES3=1` (OpenGL ES 3, through ANGLE) | Same renderer (GLideN64) as Android's OpenGL ES build. Needs mdex's Windows arm64 frontend to offer OpenGL ES contexts through ANGLE, and ANGLE's libEGL.dll and libGLESv2.dll next to the core (mdex ships them). |
 | scummvm | `USE_LIBCO=0` | Game loop on a thread instead of libco: same features, different mechanism (needs a test on a device). |

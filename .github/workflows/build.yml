@@ -135,6 +135,26 @@ jobs:
           # old x86 build in their repo (Genesis Plus GX's builds/ folder).
           touch .build-start
 
+      # ANGLE (OpenGL ES 3 on Direct3D 11) for cores built for OpenGL ES:
+      # their cores.txt line uses $(SV_ANGLE). mdex runs games on Windows
+      # arm64 through ANGLE (Windows on Arm has no native OpenGL driver), and
+      # such a core links ANGLE's libEGL.dll and libGLESv2.dll, which mdex
+      # ships. The same pinned ANGLE build as sv2's windows/CMakeLists.txt.
+      - name: ANGLE (OpenGL ES cores only)
+        if: contains(steps.recipe.outputs.extra, 'SV_ANGLE')
+        shell: pwsh
+        env:
+          ANGLE_URL: https://github.com/LiamGFX/angle-ios/releases/download/angle-windows-a7c669049d-d3d/angle-windows-arm64-a7c669049d-d3d.tar.gz
+          ANGLE_SHA256: 1590c7f775a6ed520bb4ccc8d39ec2ceec297180e467b39a90e2d27696f4da60
+        run: |
+          Invoke-WebRequest -Uri $env:ANGLE_URL -OutFile angle.tar.gz
+          $hash = (Get-FileHash angle.tar.gz -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $env:ANGLE_SHA256) { throw "ANGLE archive hash $hash doesn't match" }
+          New-Item -ItemType Directory -Force angle | Out-Null
+          tar -xzf angle.tar.gz -C angle
+          # Forward slashes: the path goes to clang and make.
+          "SV_ANGLE=$((Resolve-Path angle).Path -replace '\\','/')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Build (clang)
         if: steps.recipe.outputs.kind == 'make' || steps.recipe.outputs.kind == 'cmake'
         env:
@@ -226,7 +246,11 @@ jobs:
           echo "$imports"
           # Everything here must ship with Windows: the C++/pthread/zlib/SDL
           # and Visual C++ runtimes would have to be bundled with every core.
-          if echo "$imports" | grep -iE '^(lib|zlib|sdl|vcruntime|msvcp).*\.dll$'; then
+          # A core built for OpenGL ES (ANGLE step above) imports ANGLE's
+          # libEGL.dll and libGLESv2.dll, which mdex ships next to it.
+          allowed='^$'
+          [ -n "${SV_ANGLE:-}" ] && allowed='^(libEGL|libGLESv2)\.dll$'
+          if echo "$imports" | grep -ivE "$allowed" | grep -iE '^(lib|zlib|sdl|vcruntime|msvcp).*\.dll$'; then
             echo "Depends on a DLL that Windows doesn't have (above)"; exit 1
           fi
 

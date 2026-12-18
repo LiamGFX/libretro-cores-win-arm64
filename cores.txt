@@ -39,7 +39,12 @@ mednafen_supergrafx|https://github.com/libretro/beetle-supergrafx-libretro|make|
 #  ARCH=aarch64           MSYS2's uname says x86_64 on these runners, which
 #                         makes the Makefile pick the x86-64 dynarec and SSE2.
 #  WITH_DYNAREC=aarch64   The Arm64 dynarec, as on Android.
-mupen64plus_next|https://github.com/libretro/mupen64plus-libretro-nx|make|.|Makefile|ARCH=aarch64 WITH_DYNAREC=aarch64
+#  GLES3=1 EGL_LIB= GL_LIB= SV_CFLAGS=-I...  OpenGL ES 3 build (as on Android),
+#                         run by mdex through ANGLE: Windows on Arm has no
+#                         native OpenGL driver. Links ANGLE's libEGL.dll and
+#                         libGLESv2.dll and uses its headers ($(SV_ANGLE), set
+#                         by the workflow's ANGLE step).
+mupen64plus_next|https://github.com/libretro/mupen64plus-libretro-nx|make|.|Makefile|ARCH=aarch64 WITH_DYNAREC=aarch64 GLES3=1 EGL_LIB=$(SV_ANGLE)/lib/libEGL.dll.lib GL_LIB=$(SV_ANGLE)/lib/libGLESv2.dll.lib SV_CFLAGS=-I$(SV_ANGLE)/include
 fceumm|https://github.com/libretro/libretro-fceumm|make|.|Makefile.libretro|
 gambatte|https://github.com/libretro/gambatte-libretro|make|.|Makefile|
 # -DZLIB_USE_STATIC_LIBS=ON: link MSYS2's static zlib (libz.a) into the DLL,

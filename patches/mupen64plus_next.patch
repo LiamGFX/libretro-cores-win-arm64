@@ -1,5 +1,24 @@
+diff --git a/GLideN64/src/Graphics/OpenGLContext/GLFunctions.h b/GLideN64/src/Graphics/OpenGLContext/GLFunctions.h
+index 1d4dec3..83284a6 100644
+--- a/GLideN64/src/Graphics/OpenGLContext/GLFunctions.h
++++ b/GLideN64/src/Graphics/OpenGLContext/GLFunctions.h
+@@ -42,6 +42,14 @@ typedef double GLdouble;
+ 
+ #define GL_LUMINANCE 0x1909
+ #include <GL/glext.h>
++
++/* Windows on Arm64 OpenGL ES build (EGL on ANGLE, patch carried by
++ * LiamGFX/libretro-cores-win-arm64): ANGLE's gl2ext_angle.h already defines
++ * GL_EXT_direct_state_access, so the glext.h above skips that whole block,
++ * including this typedef the code below needs. */
++#if defined(EGL) && defined(OS_WINDOWS)
++typedef void (APIENTRYP PFNGLTEXTURESTORAGE2DMULTISAMPLEEXTPROC) (GLuint texture, GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLboolean fixedsamplelocations);
++#endif
+ #include <stdexcept>
+ #include <sstream>
+ #include "Log.h"
 diff --git a/mupen64plus-core/src/device/r4300/new_dynarec/arm64/assem_arm64.c b/mupen64plus-core/src/device/r4300/new_dynarec/arm64/assem_arm64.c
-index 98dea54..12b9524 100644
+index 98dea54..2f0b9bf 100644
 --- a/mupen64plus-core/src/device/r4300/new_dynarec/arm64/assem_arm64.c
 +++ b/mupen64plus-core/src/device/r4300/new_dynarec/arm64/assem_arm64.c
 @@ -102,7 +102,7 @@ static const uintptr_t jump_vaddr_reg[32] = {
@@ -107,6 +126,18 @@ index 98dea54..12b9524 100644
      }
      ptr2++;
      *ptr2=*ptr;
+@@ -4666,5 +4671,11 @@ static void arch_init(void) {
+     ptr3+=2;
+   }
+ 
++#ifdef WIN32
++  /* Windows: the same system call as cache_flush, not the compiler runtime's
++   * __clear_cache, which not every Windows toolchain provides. */
++  cache_flush((char *)base_addr+(1<<TARGET_SIZE_2)-JUMP_TABLE_SIZE,(char *)base_addr+(1<<TARGET_SIZE_2));
++#else
+   __clear_cache((char *)base_addr+(1<<TARGET_SIZE_2)-JUMP_TABLE_SIZE,(char *)base_addr+(1<<TARGET_SIZE_2));
++#endif
+ }
 diff --git a/mupen64plus-core/src/device/r4300/new_dynarec/arm64/assem_arm64.h b/mupen64plus-core/src/device/r4300/new_dynarec/arm64/assem_arm64.h
 index 79978d6..38ad7b0 100644
 --- a/mupen64plus-core/src/device/r4300/new_dynarec/arm64/assem_arm64.h
@@ -692,7 +723,7 @@ index 1e8f261..98baba5 100644
                maxscore=hr;
                //DebugMessage(M64MSG_VERBOSE, "highest score: %d %d (%x->%x)",score[hr],hr,start+i*4,start+end[hr]*4);
 diff --git a/mupen64plus-rsp-paraLLEl/lightning/lib/jit_aarch64.c b/mupen64plus-rsp-paraLLEl/lightning/lib/jit_aarch64.c
-index 243e677..e310447 100644
+index 243e677..8295759 100644
 --- a/mupen64plus-rsp-paraLLEl/lightning/lib/jit_aarch64.c
 +++ b/mupen64plus-rsp-paraLLEl/lightning/lib/jit_aarch64.c
 @@ -82,7 +82,10 @@ extern void __clear_cache(void *, void *);
@@ -707,16 +738,23 @@ index 243e677..e310447 100644
      { 0x12,				"x18" },
  #else
      { rc(gpr) | 0x12,			"x18" },
-@@ -1975,7 +1978,12 @@ _emit_code(jit_state_t *_jit)
+@@ -1975,7 +1978,19 @@ _emit_code(jit_state_t *_jit)
  void
  jit_flush(void *fptr, void *tptr)
  {
 -#if defined(__GNUC__)
 +#if defined(_WIN32)
-+    /* Windows has no sysconf(); clang's __clear_cache calls
-+     * FlushInstructionCache on Windows, which takes any byte range, so no
-+     * rounding to pages is needed. */
-+    __clear_cache(fptr, tptr);
++    /* Windows has no sysconf() and its own call for this, which takes any
++     * byte range, so no rounding to pages is needed. Declared here rather
++     * than through <windows.h>, whose macros would collide with lightning's;
++     * the declarations match the Windows SDK's. */
++    {
++	__declspec(dllimport) void * __stdcall GetCurrentProcess(void);
++	__declspec(dllimport) int __stdcall FlushInstructionCache(void *,
++	    const void *, unsigned long long);
++	FlushInstructionCache(GetCurrentProcess(), fptr,
++	    (unsigned long long)((char *)tptr - (char *)fptr));
++    }
 +#elif defined(__GNUC__)
      jit_word_t		f, t, s;
  
