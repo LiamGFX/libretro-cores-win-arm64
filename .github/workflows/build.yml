@@ -7,7 +7,8 @@
 # Runs on a push to main (a merged Dependabot update or a sync_submodules.sh
 # commit) and by hand. Builds natively on GitHub's Windows Arm64 runner (free
 # for public repos), with MSYS2's CLANGARM64 toolchain, the same way the
-# buildbot builds Windows cores with MSYS2. A core that fails does not stop
+# buildbot builds Windows cores with MSYS2, or with Visual Studio for the
+# cores cores.txt marks vs-make / vs-cmake. A core that fails does not stop
 # the others; the release lists it as failed and keeps the rest.
 name: Build cores
 
@@ -53,7 +54,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Recipe (this core's line in cores.txt)
+        id: recipe
+        shell: bash
+        run: |
+          IFS='|' read -r _ _ kind dir makefile extra < <(grep -E "^$CORE\|" cores.txt)
+          case "$kind" in
+            make|cmake|vs-make|vs-cmake) ;;
+            *) echo "Unknown build kind '$kind' for $CORE in cores.txt"; exit 1 ;;
+          esac
+          {
+            echo "kind=$kind"; echo "dir=$dir"
+            echo "makefile=$makefile"; echo "extra=$extra"
+          } >> "$GITHUB_OUTPUT"
+
+      # MSYS2 for every core: clang builds use its Arm64 toolchain, and the
+      # Visual Studio make builds still need its GNU make and shell tools.
       - uses: msys2/setup-msys2@v2
+        id: msys2
         with:
           msystem: CLANGARM64
           update: true
@@ -67,41 +85,87 @@ jobs:
         run: |
           # Only the pinned commit; falls back to a full fetch if the server
           # refuses a shallow fetch of a commit that isn't a branch tip.
-          git submodule update --init --recursive --depth 1 -- "cores/$CORE" \
-            || git submodule update --init --recursive -- "cores/$CORE"
+          git submodule update --init --depth 1 -- "cores/$CORE" \
+            || git submodule update --init -- "cores/$CORE"
+          # The core's own submodules, separately: some list one git can't
+          # fetch (mupen64plus_next has a nested gnulib with no URL), which
+          # its libretro build doesn't use. A real gap fails at the build.
+          git -C "cores/$CORE" submodule update --init --recursive --depth 1 \
+            || echo "::warning::Some of $CORE's own submodules could not be fetched"
           git -C "cores/$CORE" log -1 --format='%H %cs %s'
+          # Only a DLL the build writes after this counts: some cores keep an
+          # old x86 build in their repo (Genesis Plus GX's builds/ folder).
+          touch .build-start
 
-      - name: Build
+      - name: Build (clang)
+        if: steps.recipe.outputs.kind == 'make' || steps.recipe.outputs.kind == 'cmake'
+        env:
+          KIND: ${{ steps.recipe.outputs.kind }}
+          SRC: cores/${{ matrix.core }}/${{ steps.recipe.outputs.dir }}
+          MAKEFILE: ${{ steps.recipe.outputs.makefile }}
+          EXTRA: ${{ steps.recipe.outputs.extra }}
         run: |
-          IFS='|' read -r _ _ kind dir makefile extra \
-            < <(grep -E "^$CORE\|" cores.txt)
-          src="cores/$CORE/$dir"
-          case "$kind" in
-            make)
-              # platform=win: the libretro Makefiles' MSYS2/MinGW target.
-              # -static (in CC/CXX, since each Makefile sets its own LDFLAGS)
-              # links clang's C++ runtime into the DLL, so the core needs no
-              # libc++.dll next to it (checked below); compile steps ignore it.
-              flags="-static -Wno-unused-command-line-argument"
-              # tools/cc-wrap drops the GNU-ld-only version script that lld
-              # rejects (see the script).
-              wrap="bash $PWD/tools/cc-wrap"
-              # shellcheck disable=SC2086  # $extra is a list of make args
-              make -C "$src" -f "$makefile" -j"$(nproc)" platform=win \
-                "CC=$wrap clang $flags" "CXX=$wrap clang++ $flags" \
-                AR=llvm-ar $extra
-              ;;
-            cmake)
-              # shellcheck disable=SC2086
-              cmake -S "$src" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-                -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-                "-DCMAKE_SHARED_LINKER_FLAGS=-static" $extra
-              cmake --build build
-              src=build
-              ;;
-            *) echo "Unknown build kind '$kind' for $CORE in cores.txt"; exit 1 ;;
-          esac
-          dll=$(find "$src" -name "${CORE}_libretro.dll" -print -quit)
+          if [ "$KIND" = make ]; then
+            # platform=win: the libretro Makefiles' MSYS2/MinGW target, the
+            # one whose Arm64 code paths match their Android arm64 builds.
+            # -static (in CC/CXX, since each Makefile sets its own LDFLAGS)
+            # links clang's C++ runtime into the DLL, so the core needs no
+            # libc++.dll next to it (checked below); compile steps ignore it.
+            flags="-static -Wno-unused-command-line-argument"
+            # tools/cc-wrap drops the GNU-ld-only version script and the
+            # x86-only options these Makefiles add (see the script).
+            wrap="bash $PWD/tools/cc-wrap"
+            # shellcheck disable=SC2086  # $EXTRA is a list of make args
+            make -C "$SRC" -f "$MAKEFILE" -j"$(nproc)" platform=win \
+              "CC=$wrap clang $flags" "CXX=$wrap clang++ $flags" \
+              AR=llvm-ar $EXTRA
+          else
+            # shellcheck disable=SC2086
+            cmake -S "$SRC" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+              "-DCMAKE_SHARED_LINKER_FLAGS=-static" $EXTRA
+            cmake --build build
+          fi
+
+      # Visual Studio, for cores whose upstream builds Windows Arm64 that way
+      # (Dolphin, ScummVM). tools/vs-arm64.cmd calls vcvarsarm64.bat, the same
+      # setup as the "ARM64 Native Tools Command Prompt".
+      - name: Build (Visual Studio, CMake)
+        if: steps.recipe.outputs.kind == 'vs-cmake'
+        shell: cmd
+        env:
+          SRC: cores\${{ matrix.core }}\${{ steps.recipe.outputs.dir }}
+          EXTRA: ${{ steps.recipe.outputs.extra }}
+        run: |
+          call tools\vs-arm64.cmd || exit /b 1
+          rem MultiThreaded: the C/C++ runtime linked in, so the core needs no
+          rem Visual C++ runtime DLLs next to it (checked below).
+          cmake -S "%SRC%" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded %EXTRA% || exit /b 1
+          cmake --build build || exit /b 1
+
+      - name: Build (Visual Studio, make)
+        if: steps.recipe.outputs.kind == 'vs-make'
+        shell: cmd
+        env:
+          SRC: cores\${{ matrix.core }}\${{ steps.recipe.outputs.dir }}
+          MAKEFILE: ${{ steps.recipe.outputs.makefile }}
+          EXTRA: ${{ steps.recipe.outputs.extra }}
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          call tools\vs-arm64.cmd || exit /b 1
+          rem MSYS2's make and shell tools go last on PATH, so cl.exe and
+          rem link.exe still come from Visual Studio.
+          set "PATH=%PATH%;%MSYS2_ROOT%\usr\bin"
+          rem The libretro windows_msvc2017_* targets look for Visual Studio
+          rem 2017 in its default folder and use its x86-hosted compiler; point
+          rem them at this Visual Studio and its native Arm64 compiler instead.
+          make -C "%SRC%" -f "%MAKEFILE%" -j%NUMBER_OF_PROCESSORS% "VsInstallRoot=%VSROOT:\=/%" "VCCompilerToolsBinDir=%VCToolsInstallDir%bin\HostARM64" %EXTRA% || exit /b 1
+
+      - name: Collect the DLL
+        run: |
+          roots=("cores/$CORE"); [ -d build ] && roots+=(build)
+          dll=$(find "${roots[@]}" -name "${CORE}_libretro.dll" \
+                  -newer .build-start -print -quit)
           [ -n "$dll" ] || { echo "No ${CORE}_libretro.dll after the build"; exit 1; }
           mkdir -p out && cp "$dll" out/
 
@@ -117,8 +181,8 @@ jobs:
           imports=$(llvm-objdump -p "$dll" | sed -n 's/.*DLL Name: //p')
           echo "$imports"
           # Everything here must ship with Windows: the C++/pthread/zlib/SDL
-          # runtimes would have to be bundled next to every core.
-          if echo "$imports" | grep -iE '^(lib|zlib|sdl).*\.dll$'; then
+          # and Visual C++ runtimes would have to be bundled with every core.
+          if echo "$imports" | grep -iE '^(lib|zlib|sdl|vcruntime|msvcp).*\.dll$'; then
             echo "Depends on a DLL that Windows doesn't have (above)"; exit 1
           fi
 

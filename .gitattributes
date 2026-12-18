@@ -1,2 +1,4 @@
 # The scripts and workflows run under bash on the runners: keep LF.
 * text=auto eol=lf
+# cmd reads its own scripts most reliably with CRLF.
+*.cmd text eol=crlf

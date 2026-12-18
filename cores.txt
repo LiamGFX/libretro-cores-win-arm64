@@ -11,7 +11,14 @@
 # Format, one core per line:
 #   core|git url|make|<dir>|<makefile>|<extra make args>
 #   core|git url|cmake|<source dir>||<extra cmake args>
-# <dir> is relative to the core's checkout ("." = its root). The build looks
+#   core|git url|vs-make|<dir>|<makefile>|<extra make args>
+#   core|git url|vs-cmake|<source dir>||<extra cmake args>
+# make and cmake build with clang (MSYS2 CLANGARM64), which also builds the
+# Arm64 dynarecs written for Android (GNU assembler). vs-make and vs-cmake
+# build with Visual Studio, only for cores whose upstream builds Windows
+# Arm64 that way; a vs-make core names its windows_msvc* platform itself.
+# <dir> is relative to the core's checkout ("." = its root). A make core's
+# extra args may set SV_CFLAGS / SV_CXXFLAGS (see tools/cc-wrap). The build looks
 # for <core>_libretro.dll under it afterwards.
 # No "|" inside a field. Lines starting with # are ignored.
 atari800|https://github.com/libretro/libretro-atari800|make|.|Makefile|
@@ -24,18 +31,27 @@ fbneo|https://github.com/libretro/FBNeo|make|src/burner/libretro|Makefile|
 freeintv|https://github.com/libretro/FreeIntv|make|.|Makefile|
 mednafen_pce_fast|https://github.com/libretro/beetle-pce-fast-libretro|make|.|Makefile|
 mednafen_supergrafx|https://github.com/libretro/beetle-supergrafx-libretro|make|.|Makefile|
-mupen64plus_next|https://github.com/libretro/mupen64plus-libretro-nx|make|.|Makefile|
+# The Arm64 dynarec, as on Android (its Windows target only picks x86 ones).
+mupen64plus_next|https://github.com/libretro/mupen64plus-libretro-nx|make|.|Makefile|WITH_DYNAREC=aarch64
 fceumm|https://github.com/libretro/libretro-fceumm|make|.|Makefile.libretro|
 gambatte|https://github.com/libretro/gambatte-libretro|make|.|Makefile|
-mgba|https://github.com/libretro/mgba|make|.|Makefile.libretro|
+mgba|https://github.com/libretro/mgba|cmake|.||-DBUILD_LIBRETRO=ON -DSKIP_LIBRARY=ON -DBUILD_QT=OFF -DBUILD_SDL=OFF -DBUILD_SHARED=OFF -DUSE_FFMPEG=OFF
 snes9x|https://github.com/libretro/snes9x|make|libretro|Makefile|
 mednafen_vb|https://github.com/libretro/beetle-vb-libretro|make|.|Makefile|
-dolphin|https://github.com/libretro/dolphin|cmake|.||-DLIBRETRO=ON -DENABLE_QT=OFF -DENABLE_NOGUI=OFF -DENABLE_TESTS=OFF
+# Dolphin supports only Visual Studio on Windows (its fork's own Windows CI
+# is a Visual Studio CMake build).
+dolphin|https://github.com/libretro/dolphin|vs-cmake|.||-DLIBRETRO=ON
 opera|https://github.com/libretro/opera-libretro|make|.|Makefile|
-same_cdi|https://github.com/libretro/same_cdi|make|.|Makefile.libretro|
+# libc++ doesn't pull <cstdlib> in through other headers as GCC's library
+# does, and its MPEG code calls std::abs without including it.
+same_cdi|https://github.com/libretro/same_cdi|make|.|Makefile.libretro|SV_CXXFLAGS=-includecstdlib
 picodrive|https://github.com/libretro/picodrive|make|.|Makefile.libretro|
 genesis_plus_gx|https://github.com/libretro/Genesis-Plus-GX|make|.|Makefile.libretro|
-yabause|https://github.com/libretro/yabause|make|yabause/src/libretro|Makefile|
+# Its Makefile turns on SSE code by default; the Android arm64 build has it off.
+yabause|https://github.com/libretro/yabause|make|yabause/src/libretro|Makefile|HAVE_SSE=0
 mednafen_ngp|https://github.com/libretro/beetle-ngp-libretro|make|.|Makefile|
-swanstation|https://github.com/libretro/swanstation|cmake|.||-DBUILD_LIBRETRO_CORE=ON
-scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makefile|
+# Its CPU check only knows "aarch64"/"arm64" in lower case, and CMake on
+# Windows reports "ARM64"; naming the system makes CMake take our value.
+swanstation|https://github.com/libretro/swanstation|cmake|.||-DBUILD_LIBRETRO_CORE=ON -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=aarch64
+# Fails with clang for Windows; ScummVM builds Windows Arm64 with Visual Studio.
+scummvm|https://github.com/scummvm/scummvm|vs-make|backends/platform/libretro|Makefile|platform=windows_msvc2017_desktop_arm64

@@ -10,11 +10,23 @@
 # the DLL's exports anyway (the workflow checks retro_run is exported).
 # This drops only the version-script parts of -Wl, options; everything else
 # goes to the compiler unchanged.
+#
+# Their Windows target also assumes an x86 PC and adds x86-only options
+# (-msse2, -march=i686...), which clang refuses for Arm64. Those are dropped
+# too, the same way the Makefiles' Android arm64 targets never add them.
 cc="$1"; shift
 args=()
 drop_next=0   # "-Wl,--version-script" "-Wl,link.T": the file comes next
 for a in "$@"; do
   if [[ $a != -Wl,* ]]; then
+    case "$a" in
+      # x86 instruction sets and x86 CPU/FPU choices.
+      -mmmx|-msse*|-mssse3|-mavx*|-mfma|-mf16c|-mpopcnt|-mbmi*|-maes|-mpclmul) continue ;;
+      -mfpmath=*|-m32|-m64|-mstackrealign) continue ;;
+      # -march/-mtune with an x86 CPU name; Arm ones (armv8...) are kept.
+      -march=arm*|-mtune=arm*|-mcpu=*) ;;
+      -march=*|-mtune=*) continue ;;
+    esac
     args+=("$a"); continue
   fi
   IFS=, read -ra parts <<< "${a#-Wl,}"
@@ -31,4 +43,10 @@ for a in "$@"; do
     old=$IFS; IFS=,; args+=("-Wl,${kept[*]}"); IFS=$old
   fi
 done
-exec "$cc" "${args[@]}"
+# Per-core fixes from cores.txt (passed as make variables, which make puts
+# in the environment): SV_CFLAGS for every compile, SV_CXXFLAGS for C++ only.
+# Joined forms only (e.g. -includecstdlib): values can't hold spaces.
+# shellcheck disable=SC2206  # split on purpose
+extra=(${SV_CFLAGS:-})
+[[ $cc == *++ ]] && extra+=(${SV_CXXFLAGS:-})
+exec "$cc" "${args[@]}" "${extra[@]}"
