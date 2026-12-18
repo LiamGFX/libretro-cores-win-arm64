@@ -58,4 +58,4 @@ mednafen_ngp|https://github.com/libretro/beetle-ngp-libretro|make|.|Makefile|
 # Windows reports "ARM64"; naming the system makes CMake take our value.
 swanstation|https://github.com/libretro/swanstation|cmake|.||-DBUILD_LIBRETRO_CORE=ON -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=aarch64
 # Fails with clang for Windows; ScummVM builds Windows Arm64 with Visual Studio.
-scummvm|https://github.com/scummvm/scummvm|vs-make|backends/platform/libretro|Makefile|platform=windows_msvc2017_desktop_arm64
+scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makefile|platform=win
