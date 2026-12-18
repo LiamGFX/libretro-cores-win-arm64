@@ -24,7 +24,8 @@
 atari800|https://github.com/libretro/libretro-atari800|make|.|Makefile|
 stella|https://github.com/stella-emu/stella|make|src/os/libretro|Makefile|
 prosystem|https://github.com/libretro/prosystem-libretro|make|.|Makefile|
-virtualjaguar|https://github.com/libretro/virtualjaguar-libretro|make|.|Makefile|
+# Its Windows target picks the SSE2 blitter; NEON, as its arm64 builds use.
+virtualjaguar|https://github.com/libretro/virtualjaguar-libretro|make|.|Makefile|BLITTER_SIMD=neon
 handy|https://github.com/libretro/libretro-handy|make|.|Makefile|
 gearcoleco|https://github.com/drhelius/Gearcoleco|make|platforms/libretro|Makefile|
 fbneo|https://github.com/libretro/FBNeo|make|src/burner/libretro|Makefile|
@@ -35,20 +36,23 @@ mednafen_supergrafx|https://github.com/libretro/beetle-supergrafx-libretro|make|
 mupen64plus_next|https://github.com/libretro/mupen64plus-libretro-nx|make|.|Makefile|WITH_DYNAREC=aarch64
 fceumm|https://github.com/libretro/libretro-fceumm|make|.|Makefile.libretro|
 gambatte|https://github.com/libretro/gambatte-libretro|make|.|Makefile|
-mgba|https://github.com/libretro/mgba|cmake|.||-DBUILD_LIBRETRO=ON -DSKIP_LIBRARY=ON -DBUILD_QT=OFF -DBUILD_SDL=OFF -DBUILD_SHARED=OFF -DUSE_FFMPEG=OFF
+# Ignore MSYS2's zlib/libpng DLLs: mGBA then builds its own copies in.
+mgba|https://github.com/libretro/mgba|cmake|.||-DBUILD_LIBRETRO=ON -DSKIP_LIBRARY=ON -DBUILD_QT=OFF -DBUILD_SDL=OFF -DBUILD_SHARED=OFF -DUSE_FFMPEG=OFF -DCMAKE_DISABLE_FIND_PACKAGE_ZLIB=ON -DCMAKE_DISABLE_FIND_PACKAGE_PNG=ON
 snes9x|https://github.com/libretro/snes9x|make|libretro|Makefile|
 mednafen_vb|https://github.com/libretro/beetle-vb-libretro|make|.|Makefile|
 # Dolphin supports only Visual Studio on Windows (its fork's own Windows CI
 # is a Visual Studio CMake build).
 dolphin|https://github.com/libretro/dolphin|vs-cmake|.||-DLIBRETRO=ON
 opera|https://github.com/libretro/opera-libretro|make|.|Makefile|
-# libc++ doesn't pull <cstdlib> in through other headers as GCC's library
-# does, and its MPEG code calls std::abs without including it.
-same_cdi|https://github.com/libretro/same_cdi|make|.|Makefile.libretro|SV_CXXFLAGS=-includecstdlib
+# std::atomic used without <atomic>, which newer libc++ no longer pulls in.
+same_cdi|https://github.com/libretro/same_cdi|make|.|Makefile.libretro|SV_CXXFLAGS=-includeatomic
 picodrive|https://github.com/libretro/picodrive|make|.|Makefile.libretro|
 genesis_plus_gx|https://github.com/libretro/Genesis-Plus-GX|make|.|Makefile.libretro|
 # Its Makefile turns on SSE code by default; the Android arm64 build has it off.
-yabause|https://github.com/libretro/yabause|make|yabause/src/libretro|Makefile|HAVE_SSE=0
+# Its bundled FLAC falls back to MIN/MAX from <sys/param.h> under clang (which
+# reports itself as GCC 4.2) without including it; Android's headers bring it
+# in indirectly, MinGW's don't.
+yabause|https://github.com/libretro/yabause|make|yabause/src/libretro|Makefile|HAVE_SSE=0 SV_CFLAGS=-includesys/param.h
 mednafen_ngp|https://github.com/libretro/beetle-ngp-libretro|make|.|Makefile|
 # Its CPU check only knows "aarch64"/"arm64" in lower case, and CMake on
 # Windows reports "ARM64"; naming the system makes CMake take our value.

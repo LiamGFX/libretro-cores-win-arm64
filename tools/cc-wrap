@@ -48,5 +48,9 @@ done
 # Joined forms only (e.g. -includecstdlib): values can't hold spaces.
 # shellcheck disable=SC2206  # split on purpose
 extra=(${SV_CFLAGS:-})
-[[ $cc == *++ ]] && extra+=(${SV_CXXFLAGS:-})
+# Every C++ compile includes <cstdlib>: these cores call std::abs and friends
+# without including it, which GCC's library and older libc++ let slide, but
+# the libc++ in MSYS2's clang doesn't (same_cdi, mupen64plus_next's
+# parallel-rdp).
+[[ $cc == *++ ]] && extra+=(-includecstdlib ${SV_CXXFLAGS:-})
 exec "$cc" "${args[@]}" "${extra[@]}"

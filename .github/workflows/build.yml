@@ -120,9 +120,13 @@ jobs:
               "CC=$wrap clang $flags" "CXX=$wrap clang++ $flags" \
               AR=llvm-ar $EXTRA
           else
+            # -includecstdlib: the same fix tools/cc-wrap applies to make
+            # cores, for code that uses std::free/std::abs without including
+            # <cstdlib> (swanstation).
             # shellcheck disable=SC2086
             cmake -S "$SRC" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+              -DCMAKE_CXX_FLAGS=-includecstdlib \
               "-DCMAKE_SHARED_LINKER_FLAGS=-static" $EXTRA
             cmake --build build
           fi
