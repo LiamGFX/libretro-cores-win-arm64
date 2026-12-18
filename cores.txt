@@ -33,7 +33,7 @@ freeintv|https://github.com/libretro/FreeIntv|make|.|Makefile|
 mednafen_pce_fast|https://github.com/libretro/beetle-pce-fast-libretro|make|.|Makefile|
 mednafen_supergrafx|https://github.com/libretro/beetle-supergrafx-libretro|make|.|Makefile|
 # The Arm64 dynarec, as on Android (its Windows target only picks x86 ones).
-mupen64plus_next|https://github.com/libretro/mupen64plus-libretro-nx|make|.|Makefile|ARCH=aarch64 WITH_DYNAREC= HAVE_PARALLEL_RSP=0
+mupen64plus_next|https://github.com/libretro/mupen64plus-libretro-nx|make|.|Makefile|ARCH=aarch64 WITH_DYNAREC= HAVE_PARALLEL_RSP=0 SV_CFLAGS=-DNO_ASM
 fceumm|https://github.com/libretro/libretro-fceumm|make|.|Makefile.libretro|
 gambatte|https://github.com/libretro/gambatte-libretro|make|.|Makefile|
 # Ignore MSYS2's zlib/libpng DLLs: mGBA then builds its own copies in.
@@ -58,4 +58,4 @@ mednafen_ngp|https://github.com/libretro/beetle-ngp-libretro|make|.|Makefile|
 # Windows reports "ARM64"; naming the system makes CMake take our value.
 swanstation|https://github.com/libretro/swanstation|cmake|.||-DBUILD_LIBRETRO_CORE=ON -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=aarch64
 # Fails with clang for Windows; ScummVM builds Windows Arm64 with Visual Studio.
-scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makefile|platform=win TARGET_64BIT=1 USE_LIBCO=0
+scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makefile|platform=win TARGET_64BIT=1 USE_LIBCO=0 SV_CFLAGS=-DWIN32_LEAN_AND_MEAN
