@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Archiver wrapper for the libretro Makefiles (used as AR by the clang builds).
+# Usage: bash tools/ar-wrap [operation] <archive> [files...]
+#
+# Most Makefiles call "$(AR) rcs lib.a files", but some (ScummVM's rules.mk)
+# expect AR to already hold its operation, as GCC's "ar cru", and call
+# "$(AR) lib.a files". llvm-ar then reads the archive name as options and
+# stops ("unknown option e"). When the first argument is an archive rather
+# than an operation, this supplies "cru" (create, replace, update), the
+# operation those Makefiles assume.
+if [[ $1 == *.a || $1 == *.lib ]]; then
+  set -- cru "$@"
+fi
+exec llvm-ar "$@"

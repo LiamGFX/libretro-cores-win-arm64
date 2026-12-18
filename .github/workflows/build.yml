@@ -146,11 +146,13 @@ jobs:
             flags="-static -Wno-unused-command-line-argument"
             # tools/cc-wrap drops the GNU-ld-only version script and the
             # x86-only options these Makefiles add (see the script).
+            # tools/ar-wrap: llvm-ar for Makefiles that call AR without an
+            # operation (ScummVM; see the script).
             wrap="bash $PWD/tools/cc-wrap"
             # shellcheck disable=SC2086  # $EXTRA is a list of make args
             make -C "$SRC" -f "$MAKEFILE" -j"$(nproc)" platform=win \
               "CC=$wrap clang $flags" "CXX=$wrap clang++ $flags" \
-              AR=llvm-ar $EXTRA
+              "AR=bash $PWD/tools/ar-wrap" $EXTRA
           else
             # -includecstdlib: the same fix tools/cc-wrap applies to make
             # cores, for code that uses std::free/std::abs without including
