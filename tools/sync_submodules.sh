@@ -9,7 +9,8 @@
 #     default branch's current commit, when it is missing;
 #   - removes submodules for cores SuperViewer2 no longer ships there.
 # Submodules are recorded without cloning them (git ls-remote gives the
-# commit), so this takes seconds even for the big cores. Commit afterwards.
+# commit), so this takes seconds even for the big cores; each gets an empty
+# folder, as git expects for a submodule that isn't cloned. Commit afterwards.
 #
 # Usage (Git Bash or Linux):  bash tools/sync_submodules.sh [superviewer2 dir]
 # Default superviewer2 dir: ../superviewer2 next to this repo.
@@ -62,7 +63,11 @@ fi
 added=0; removed=0
 for name in "${wanted[@]}"; do
   path="cores/$name"
-  git config -f .gitmodules --get "submodule.$path.path" >/dev/null 2>&1 && continue
+  # An empty folder marks a submodule that isn't cloned; without it,
+  # "git add -A" sees the path gone and drops the submodule from the commit.
+  mkdir -p "$path"
+  # Already recorded (the commit is in the index): leave its pin alone.
+  git ls-files --stage -- "$path" | grep -q '^160000' && continue
   url="$(url_for "$name")"
   sha="$(git ls-remote "$url" HEAD | cut -f1)"
   [ -n "$sha" ] || { echo "Cannot read HEAD of $url"; exit 1; }
