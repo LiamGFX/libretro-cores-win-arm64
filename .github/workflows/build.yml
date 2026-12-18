@@ -66,12 +66,21 @@ jobs:
           if (-not $line) { Write-Output "No line for $env:CORE in cores.txt"; exit 1 }
           $f = $line.Split('|', 6)
           $kind = $f[2]
+          $extra = if ($f.Count -gt 5) { $f[5] } else { '' }
+          # SV_NO_LTO=1 in a core's extra args turns ThinLTO off for that
+          # core only (-O3 stays); it is the workflow's flag, so it is taken
+          # out before the args reach make or CMake.
+          $lto = '1'
+          if ($extra -match '(^|\s)SV_NO_LTO=1(\s|$)') {
+            $lto = '0'
+            $extra = ($extra -replace '(^|\s)SV_NO_LTO=1(?=\s|$)', '').Trim()
+          }
           if ($kind -notin 'make', 'cmake', 'vs-make', 'vs-cmake') {
             Write-Output "Unknown build kind '$kind' for $env:CORE in cores.txt"; exit 1
           }
           @(
             "kind=$kind", "dir=$($f[3])",
-            "makefile=$($f[4])", "extra=$(if ($f.Count -gt 5) { $f[5] })"
+            "makefile=$($f[4])", "extra=$extra", "lto=$lto"
           ) | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       # MSYS2 for every core: clang builds use its Arm64 toolchain, and the
@@ -162,7 +171,13 @@ jobs:
           SRC: cores/${{ matrix.core }}/${{ steps.recipe.outputs.dir }}
           MAKEFILE: ${{ steps.recipe.outputs.makefile }}
           EXTRA: ${{ steps.recipe.outputs.extra }}
+          LTO: ${{ steps.recipe.outputs.lto }}
         run: |
+          # -O3 and ThinLTO for every core (Dec 18), ThinLTO off where
+          # cores.txt says SV_NO_LTO=1. No fast-math: it changes results
+          # emulation depends on.
+          lto=""; [ "$LTO" = 1 ] && lto="-flto=thin"
+          export SV_OPT="-O3 $lto"   # read by tools/cc-wrap
           if [ "$KIND" = make ]; then
             # platform=win: the libretro Makefiles' MSYS2/MinGW target, the
             # one whose Arm64 code paths match their Android arm64 builds.
@@ -186,8 +201,8 @@ jobs:
             # shellcheck disable=SC2086
             cmake -S "$SRC" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-              -DCMAKE_CXX_FLAGS=-includecstdlib \
-              "-DCMAKE_SHARED_LINKER_FLAGS=-static" $EXTRA
+              "-DCMAKE_C_FLAGS=$SV_OPT" "-DCMAKE_CXX_FLAGS=-includecstdlib $SV_OPT" \
+              "-DCMAKE_SHARED_LINKER_FLAGS=-static $lto" $EXTRA
             cmake --build build
           fi
 
@@ -200,11 +215,17 @@ jobs:
         env:
           SRC: cores\${{ matrix.core }}\${{ steps.recipe.outputs.dir }}
           EXTRA: ${{ steps.recipe.outputs.extra }}
+          LTO: ${{ steps.recipe.outputs.lto }}
         run: |
           call tools\vs-arm64.cmd || exit /b 1
+          rem Visual Studio's link-time optimisation (/GL and /LTCG, which
+          rem CMake adds for this setting) unless cores.txt says SV_NO_LTO=1.
+          rem Release is already /O2, Visual Studio's fastest.
+          set "IPO="
+          if "%LTO%"=="1" set "IPO=-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON"
           rem MultiThreaded: the C/C++ runtime linked in, so the core needs no
           rem Visual C++ runtime DLLs next to it (checked below).
-          cmake -S "%SRC%" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded %EXTRA% || exit /b 1
+          cmake -S "%SRC%" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded %IPO% %EXTRA% || exit /b 1
           cmake --build build || exit /b 1
 
       - name: Build (Visual Studio, make)

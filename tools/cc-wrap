@@ -62,4 +62,11 @@ extra=(${SV_CFLAGS:-})
 # the libc++ in MSYS2's clang doesn't (same_cdi, mupen64plus_next's
 # parallel-rdp).
 [[ $cc == *++ ]] && extra+=(-includecstdlib ${SV_CXXFLAGS:-})
+# Optimisation for every core (SV_OPT, set by the workflow): -O3, plus ThinLTO
+# (-flto=thin) unless the core's line in cores.txt has SV_NO_LTO=1. Added
+# last, so it wins over the Makefile's own -O2. -flto=thin goes to the link
+# too (lld then optimises across the whole core); llvm-ar (tools/ar-wrap)
+# already stores the LTO objects in static libraries.
+# shellcheck disable=SC2206  # split on purpose
+extra+=(${SV_OPT:-})
 exec "$cc" "${args[@]}" "${extra[@]}"

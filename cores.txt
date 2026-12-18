@@ -18,7 +18,9 @@
 # build with Visual Studio, only for cores whose upstream builds Windows
 # Arm64 that way; a vs-make core names its windows_msvc* platform itself.
 # <dir> is relative to the core's checkout ("." = its root). A make core's
-# extra args may set SV_CFLAGS / SV_CXXFLAGS (see tools/cc-wrap). The build looks
+# extra args may set SV_CFLAGS / SV_CXXFLAGS (see tools/cc-wrap). Every core is
+# built with -O3 and ThinLTO (Visual Studio: /O2 and /GL /LTCG); SV_NO_LTO=1 in
+# a core's extra args turns LTO off for that core only. The build looks
 # for <core>_libretro.dll under it afterwards.
 # No "|" inside a field. Lines starting with # are ignored.
 atari800|https://github.com/libretro/libretro-atari800|make|.|Makefile|
