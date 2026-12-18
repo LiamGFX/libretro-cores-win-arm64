@@ -52,7 +52,7 @@ genesis_plus_gx|https://github.com/libretro/Genesis-Plus-GX|make|.|Makefile.libr
 # Its bundled FLAC falls back to MIN/MAX from <sys/param.h> under clang (which
 # reports itself as GCC 4.2) without including it; Android's headers bring it
 # in indirectly, MinGW's don't.
-yabause|https://github.com/libretro/yabause|make|yabause/src/libretro|Makefile|HAVE_SSE=0 SV_CFLAGS=-includesys/param.h
+yabause|https://github.com/libretro/yabause|make|yabause/src/libretro|Makefile|HAVE_SSE=0 HAVE_SYS_PARAM_H=0 SV_CFLAGS=-includesys/param.h
 mednafen_ngp|https://github.com/libretro/beetle-ngp-libretro|make|.|Makefile|
 # Its CPU check only knows "aarch64"/"arm64" in lower case, and CMake on
 # Windows reports "ARM64"; naming the system makes CMake take our value.
