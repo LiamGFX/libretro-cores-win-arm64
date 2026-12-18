@@ -1,0 +1,164 @@
+# Builds every core in cores/ for Windows on Arm64 and publishes them as one
+# release that SuperViewer2's tools/fetch_cores.sh downloads for the
+# windows-arm64 target. Each release file is <core>_libretro.dll.zip, the
+# libretro buildbot's own naming, so fetch_cores.sh treats the release like a
+# buildbot folder.
+#
+# Runs on a push to main (a merged Dependabot update or a sync_submodules.sh
+# commit) and by hand. Builds natively on GitHub's Windows Arm64 runner (free
+# for public repos), with MSYS2's CLANGARM64 toolchain, the same way the
+# buildbot builds Windows cores with MSYS2. A core that fails does not stop
+# the others; the release lists it as failed and keeps the rest.
+name: Build cores
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-cores
+  cancel-in-progress: true
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      cores: ${{ steps.list.outputs.cores }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        name: Cores to build (the submodules in cores/)
+        run: |
+          cores=$(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' \
+                  | awk '{print $2}' | sed 's#^cores/##' | jq -R . | jq -cs .)
+          echo "cores=$cores" >> "$GITHUB_OUTPUT"
+          echo "$cores"
+
+  build:
+    needs: list
+    runs-on: windows-11-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        core: ${{ fromJson(needs.list.outputs.cores) }}
+    defaults:
+      run:
+        shell: msys2 {0}
+    env:
+      CORE: ${{ matrix.core }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANGARM64
+          update: true
+          install: >-
+            git make zip
+            mingw-w64-clang-aarch64-toolchain
+            mingw-w64-clang-aarch64-cmake
+            mingw-w64-clang-aarch64-ninja
+
+      - name: Source (this core only)
+        run: |
+          # Only the pinned commit; falls back to a full fetch if the server
+          # refuses a shallow fetch of a commit that isn't a branch tip.
+          git submodule update --init --recursive --depth 1 -- "cores/$CORE" \
+            || git submodule update --init --recursive -- "cores/$CORE"
+          git -C "cores/$CORE" log -1 --format='%H %cs %s'
+
+      - name: Build
+        run: |
+          IFS='|' read -r _ _ kind dir makefile extra \
+            < <(grep -E "^$CORE\|" cores.txt)
+          src="cores/$CORE/$dir"
+          case "$kind" in
+            make)
+              # platform=win: the libretro Makefiles' MSYS2/MinGW target.
+              # -static (in CC/CXX, since each Makefile sets its own LDFLAGS)
+              # links clang's C++ runtime into the DLL, so the core needs no
+              # libc++.dll next to it (checked below); compile steps ignore it.
+              flags="-static -Wno-unused-command-line-argument"
+              # shellcheck disable=SC2086  # $extra is a list of make args
+              make -C "$src" -f "$makefile" -j"$(nproc)" platform=win \
+                "CC=clang $flags" "CXX=clang++ $flags" AR=llvm-ar $extra
+              ;;
+            cmake)
+              # shellcheck disable=SC2086
+              cmake -S "$src" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+                "-DCMAKE_SHARED_LINKER_FLAGS=-static" $extra
+              cmake --build build
+              src=build
+              ;;
+            *) echo "Unknown build kind '$kind' for $CORE in cores.txt"; exit 1 ;;
+          esac
+          dll=$(find "$src" -name "${CORE}_libretro.dll" -print -quit)
+          [ -n "$dll" ] || { echo "No ${CORE}_libretro.dll after the build"; exit 1; }
+          mkdir -p out && cp "$dll" out/
+
+      - name: Check it is an Arm64 DLL with no extra runtime DLLs
+        run: |
+          dll="out/${CORE}_libretro.dll"
+          llvm-objdump -f "$dll" | grep -q 'coff-arm64' \
+            || { llvm-objdump -f "$dll"; echo "Not an Arm64 DLL"; exit 1; }
+          imports=$(llvm-objdump -p "$dll" | sed -n 's/.*DLL Name: //p')
+          echo "$imports"
+          # Everything here must ship with Windows: the C++/pthread/zlib/SDL
+          # runtimes would have to be bundled next to every core.
+          if echo "$imports" | grep -iE '^(lib|zlib|sdl).*\.dll$'; then
+            echo "Depends on a DLL that Windows doesn't have (above)"; exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-${{ matrix.core }}
+          path: out/${{ matrix.core }}_libretro.dll
+
+  release:
+    needs: [list, build]
+    # Publish whatever built, even when some cores failed.
+    if: ${{ always() && needs.list.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: core-*
+          path: dl
+
+      - name: Package
+        run: |
+          mkdir -p rel
+          built=(); failed=()
+          for core in $(echo '${{ needs.list.outputs.cores }}' | jq -r '.[]'); do
+            dll="dl/core-$core/${core}_libretro.dll"
+            if [ -f "$dll" ]; then
+              (cd "dl/core-$core" && zip -q -9 "../../rel/${core}_libretro.dll.zip" "${core}_libretro.dll")
+              built+=("$core")
+            else
+              failed+=("$core")
+            fi
+          done
+          [ ${#built[@]} -gt 0 ] || { echo "No core built"; exit 1; }
+          {
+            echo "Windows Arm64 libretro cores, built from:"
+            git submodule status | sed 's/^[-+ ]//'
+            echo
+            echo "Built (${#built[@]}): ${built[*]}"
+            echo "Failed (${#failed[@]}): ${failed[*]:-none}"
+          } > rel/BUILD.txt
+          (cd rel && sha256sum *.zip > SHA256SUMS.txt)
+          cat rel/BUILD.txt
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="win-arm64-$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" rel/* --title "$tag" --notes-file rel/BUILD.txt

@@ -1,0 +1,12 @@
+# Keeps every core current: once a week Dependabot moves each submodule in
+# cores/ to its upstream branch's newest commit, all in one pull request.
+# Merging it pushes to main, which builds and publishes a new release.
+version: 2
+updates:
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      cores:
+        patterns: ["*"]

@@ -1,0 +1,41 @@
+# How each libretro core is built for Windows on Arm64 (windows-arm64).
+# Which cores get built is not decided here: tools/sync_submodules.sh reads
+# SuperViewer2's assets/data/libretro_cores.txt (the one list of cores mdex
+# ships) and keeps a submodule in cores/<core> for each core used on
+# windows-arm64. This file only says where each core's source is and how to
+# build it; a core with no line here makes the sync script stop.
+#
+# DOSBox Pure is not here: the LiamGFX/dosbox-pure fork already builds
+# windows-arm64 itself (sv-build.yml).
+#
+# Format, one core per line:
+#   core|git url|make|<dir>|<makefile>|<extra make args>
+#   core|git url|cmake|<source dir>||<extra cmake args>
+# <dir> is relative to the core's checkout ("." = its root). The build looks
+# for <core>_libretro.dll under it afterwards.
+# No "|" inside a field. Lines starting with # are ignored.
+atari800|https://github.com/libretro/libretro-atari800|make|.|Makefile|
+stella|https://github.com/stella-emu/stella|make|src/os/libretro|Makefile|
+prosystem|https://github.com/libretro/prosystem-libretro|make|.|Makefile|
+virtualjaguar|https://github.com/libretro/virtualjaguar-libretro|make|.|Makefile|
+handy|https://github.com/libretro/libretro-handy|make|.|Makefile|
+gearcoleco|https://github.com/drhelius/Gearcoleco|make|platforms/libretro|Makefile|
+fbneo|https://github.com/libretro/FBNeo|make|src/burner/libretro|Makefile|
+freeintv|https://github.com/libretro/FreeIntv|make|.|Makefile|
+mednafen_pce_fast|https://github.com/libretro/beetle-pce-fast-libretro|make|.|Makefile|
+mednafen_supergrafx|https://github.com/libretro/beetle-supergrafx-libretro|make|.|Makefile|
+mupen64plus_next|https://github.com/libretro/mupen64plus-libretro-nx|make|.|Makefile|
+fceumm|https://github.com/libretro/libretro-fceumm|make|.|Makefile.libretro|
+gambatte|https://github.com/libretro/gambatte-libretro|make|.|Makefile|
+mgba|https://github.com/libretro/mgba|make|.|Makefile.libretro|
+snes9x|https://github.com/libretro/snes9x|make|libretro|Makefile|
+mednafen_vb|https://github.com/libretro/beetle-vb-libretro|make|.|Makefile|
+dolphin|https://github.com/libretro/dolphin|cmake|.||-DLIBRETRO=ON -DENABLE_QT=OFF -DENABLE_NOGUI=OFF -DENABLE_TESTS=OFF
+opera|https://github.com/libretro/opera-libretro|make|.|Makefile|
+same_cdi|https://github.com/libretro/same_cdi|make|.|Makefile.libretro|
+picodrive|https://github.com/libretro/picodrive|make|.|Makefile.libretro|
+genesis_plus_gx|https://github.com/libretro/Genesis-Plus-GX|make|.|Makefile.libretro|
+yabause|https://github.com/libretro/yabause|make|yabause/src/libretro|Makefile|
+mednafen_ngp|https://github.com/libretro/beetle-ngp-libretro|make|.|Makefile|
+swanstation|https://github.com/libretro/swanstation|cmake|.||-DBUILD_LIBRETRO_CORE=ON
+scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makefile|
