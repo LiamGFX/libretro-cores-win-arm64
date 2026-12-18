@@ -1,0 +1,44 @@
+# libretro cores for Windows on Arm64
+
+Builds the libretro cores that mdex (SuperViewer2) ships for windows-arm64,
+on GitHub's Windows 11 Arm64 runners, and publishes them as a release
+(`<core>_libretro.dll.zip`, `SHA256SUMS.txt`, `BUILD.txt` with the built and
+failed cores).
+
+- Which cores: `tools/sync_submodules.sh` reads SuperViewer2's
+  `assets/data/libretro_cores.txt` and keeps a submodule in `cores/<core>`
+  for each core used on windows-arm64.
+- How each core is built: `cores.txt`, one line per core. Every setting on a
+  line has a comment above it saying why.
+- The build: `.github/workflows/build.yml`. Each core builds in its own job;
+  a core that fails doesn't stop the others.
+- Updates: Dependabot moves the submodules forward once a week (one PR).
+
+## Fixes that apply to every core
+
+Each is explained where it is made.
+
+| Where | Fix | Why |
+| --- | --- | --- |
+| `tools/cc-wrap` | Drops GNU ld version scripts | LLVM's linker refuses them for Windows DLLs; libretro.h already exports retro_* |
+| `tools/cc-wrap` | Drops x86-only options (-msse*, -mavx*, x86 -march/-mtune, -m32/-m64...) | The Makefiles' Windows targets assume an x86 PC |
+| `tools/cc-wrap` | Adds `-includecstdlib` to C++ compiles | Code using std::abs etc. without `<cstdlib>`, which newer libc++ requires |
+| `tools/cc-wrap` | An `-I` folder holding a file named `version` becomes `-idirafter` | That file hides libc++'s own `<version>` header (ScummVM's libmad) |
+| `build.yml` | Clang builds link with `-static` | No libc++ or other MSYS2 DLLs next to the core |
+| `build.yml` | Visual Studio builds use the static C runtime | No Visual C++ runtime DLLs next to the core |
+| `build.yml` | Checks each DLL: Arm64, exports retro_run, imports no lib*/zlib/SDL/VC runtime DLLs | Catches a core that wouldn't load on its own |
+| `build.yml` | Recipe step in PowerShell | Git Bash (x64, emulated) sometimes crashes on these runners |
+| `build.yml` | MSYS2 setup runs again if it fails | Its first-run keyring setup sometimes stops part way ("unknown trust") |
+| `build.yml` | Core clone retried 4 times, 30-60 s apart | GitHub sometimes refuses a clone (403) while many jobs clone at once |
+| `build.yml` | `diffutils` installed | ScummVM's configure scripts use `cmp` |
+
+## Fixes that change what a core can do
+
+All other per-core settings are build-only: the core has the same features
+and speed as on other platforms.
+
+| Core | Setting | Effect |
+| --- | --- | --- |
+| mupen64plus_next | `WITH_DYNAREC=`, `SV_CFLAGS=-DNO_ASM` | No CPU dynarec: the N64 CPU runs on the interpreter, much slower. Its Arm64 dynarec is POSIX-only; a Windows port is planned in a fork. |
+| mupen64plus_next | `HAVE_PARALLEL_RSP=0` | No paraLLEl RSP JIT: the RSP runs on HLE, or on cxd4 for LLE, which is slower. Its Arm64 JIT is POSIX-only. |
+| scummvm | `USE_LIBCO=0` | Game loop on a thread instead of libco: same features, different mechanism (needs a test on a device). |

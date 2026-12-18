@@ -25,6 +25,7 @@ atari800|https://github.com/libretro/libretro-atari800|make|.|Makefile|
 stella|https://github.com/stella-emu/stella|make|src/os/libretro|Makefile|
 prosystem|https://github.com/libretro/prosystem-libretro|make|.|Makefile|
 # Its Windows target picks the SSE2 blitter; NEON, as its arm64 builds use.
+# Build-only: same blitter results, NEON instead of SSE2.
 virtualjaguar|https://github.com/libretro/virtualjaguar-libretro|make|.|Makefile|BLITTER_SIMD=neon
 handy|https://github.com/libretro/libretro-handy|make|.|Makefile|
 gearcoleco|https://github.com/drhelius/Gearcoleco|make|platforms/libretro|Makefile|
@@ -32,30 +33,71 @@ fbneo|https://github.com/libretro/FBNeo|make|src/burner/libretro|Makefile|
 freeintv|https://github.com/libretro/FreeIntv|make|.|Makefile|
 mednafen_pce_fast|https://github.com/libretro/beetle-pce-fast-libretro|make|.|Makefile|
 mednafen_supergrafx|https://github.com/libretro/beetle-supergrafx-libretro|make|.|Makefile|
-# The Arm64 dynarec, as on Android (its Windows target only picks x86 ones).
+# Interpreter build, no dynarec (slower; a fork with a Windows port of the
+# Arm64 dynarec is planned):
+#  ARCH=aarch64       MSYS2's uname says x86_64 on these runners, which makes
+#                     the Makefile pick the x86-64 dynarec and SSE2 code.
+#  WITH_DYNAREC=      Its Arm64 dynarec (new_dynarec, linkage_arm64.S) is
+#                     POSIX-only: mmap/mprotect, ELF assembler directives, a
+#                     cache flush that does nothing on Windows, and it hands
+#                     out x18, which Windows reserves.
+#  HAVE_PARALLEL_RSP=0  The paraLLEl RSP JIT's Arm64 backend (GNU lightning)
+#                     is POSIX-only too (sysconf); the RSP uses HLE, or cxd4
+#                     for LLE, as builds without paraLLEl do.
+#  SV_CFLAGS=-DNO_ASM Without a dynarec the core code would still call the old
+#                     x86 dynarec (dyna_stop, dyna_jump) unless NO_ASM is set,
+#                     as its macOS/iOS interpreter builds do.
 mupen64plus_next|https://github.com/libretro/mupen64plus-libretro-nx|make|.|Makefile|ARCH=aarch64 WITH_DYNAREC= HAVE_PARALLEL_RSP=0 SV_CFLAGS=-DNO_ASM
 fceumm|https://github.com/libretro/libretro-fceumm|make|.|Makefile.libretro|
 gambatte|https://github.com/libretro/gambatte-libretro|make|.|Makefile|
-# Ignore MSYS2's zlib/libpng DLLs: mGBA then builds its own copies in.
+# -DZLIB_USE_STATIC_LIBS=ON: link MSYS2's static zlib (libz.a) into the DLL,
+#   not its zlib DLL (the core must not need DLLs next to it). zlib can't be
+#   hidden altogether: mGBA's bundled libpng requires it.
+# -DCMAKE_DISABLE_FIND_PACKAGE_PNG=ON: MSYS2's libpng is a DLL; mGBA then
+#   builds its bundled libpng in. Build-only: same features either way.
 mgba|https://github.com/libretro/mgba|cmake|.||-DBUILD_LIBRETRO=ON -DSKIP_LIBRARY=ON -DBUILD_QT=OFF -DBUILD_SDL=OFF -DBUILD_SHARED=OFF -DUSE_FFMPEG=OFF -DZLIB_USE_STATIC_LIBS=ON -DCMAKE_DISABLE_FIND_PACKAGE_PNG=ON
 snes9x|https://github.com/libretro/snes9x|make|libretro|Makefile|
 mednafen_vb|https://github.com/libretro/beetle-vb-libretro|make|.|Makefile|
 # Dolphin supports only Visual Studio on Windows (its fork's own Windows CI
 # is a Visual Studio CMake build).
+# -DCMAKE_CXX_FLAGS_INIT=/wd4065: Dolphin turns every warning into an error
+#   (/WX), and Visual Studio 2026 warns (C4065) about a switch with only a
+#   default: in DolphinLibretro/Video.cpp. Build-only.
 dolphin|https://github.com/libretro/dolphin|vs-cmake|.||-DLIBRETRO=ON -DCMAKE_CXX_FLAGS_INIT=/wd4065
 opera|https://github.com/libretro/opera-libretro|make|.|Makefile|
 # std::atomic used without <atomic>, which newer libc++ no longer pulls in.
+# Build-only.
 same_cdi|https://github.com/libretro/same_cdi|make|.|Makefile.libretro|SV_CXXFLAGS=-includeatomic
 picodrive|https://github.com/libretro/picodrive|make|.|Makefile.libretro|
 genesis_plus_gx|https://github.com/libretro/Genesis-Plus-GX|make|.|Makefile.libretro|
-# Its Makefile turns on SSE code by default; the Android arm64 build has it off.
-# Its bundled FLAC falls back to MIN/MAX from <sys/param.h> under clang (which
-# reports itself as GCC 4.2) without including it; Android's headers bring it
-# in indirectly, MinGW's don't.
+# HAVE_SSE=0: its Makefile turns on x86 SSE code by default; its Android arm64
+#   build has it off too (the same C code runs).
+# HAVE_SYS_PARAM_H=0: its bundled FLAC then uses its own min/max; with it set,
+#   FLAC takes MIN/MAX from <sys/param.h>, which MSYS2's version doesn't define
+#   (yabause's own MSVC Windows build sets it to 0 too).
+# SV_CFLAGS=-includesys/param.h: other yabause code uses names from
+#   <sys/param.h> without including it; Android's headers bring it in
+#   indirectly, MinGW's don't. All build-only.
 yabause|https://github.com/libretro/yabause|make|yabause/src/libretro|Makefile|HAVE_SSE=0 HAVE_SYS_PARAM_H=0 SV_CFLAGS=-includesys/param.h
 mednafen_ngp|https://github.com/libretro/beetle-ngp-libretro|make|.|Makefile|
 # Its CPU check only knows "aarch64"/"arm64" in lower case, and CMake on
 # Windows reports "ARM64"; naming the system makes CMake take our value.
+# Build-only: picks its Arm64 code (and its Arm64 dynarec), not x86.
 swanstation|https://github.com/libretro/swanstation|cmake|.||-DBUILD_LIBRETRO_CORE=ON -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=aarch64
-# Fails with clang for Windows; ScummVM builds Windows Arm64 with Visual Studio.
+# Built with clang: its Visual Studio target passes GCC options (-O3, -o) to
+# cl and fails on every file.
+#  platform=win        MSYS2 CLANGARM64's uname says CLANGARM64_NT, which the
+#                      Makefile doesn't recognise as Windows (it builds as unix).
+#  TARGET_64BIT=1      Naming the platform skips its 64-bit check, which would
+#                      otherwise build with SIZEOF_SIZE_T=4 (wrong on Arm64).
+#  USE_LIBCO=0         Its bundled libco picks the aarch64 stack switcher
+#                      (clang defines __GNUC__), which is POSIX-only (memalign)
+#                      and leaves Windows' stack limits wrong; ScummVM's own
+#                      thread-based path runs the game loop instead (same
+#                      features).
+#  SV_CFLAGS=-DWIN32_LEAN_AND_MEAN  As ScummVM's own Windows builds: without
+#                      it, windows.h pulls in msxml.h, whose abort() method
+#                      collides with ScummVM's abort() ban (common/forbidden.h).
+# tools/cc-wrap also moves its bundled libmad folder (a file named "version")
+# behind libc++'s own <version> header.
 scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makefile|platform=win TARGET_64BIT=1 USE_LIBCO=0 SV_CFLAGS=-DWIN32_LEAN_AND_MEAN
