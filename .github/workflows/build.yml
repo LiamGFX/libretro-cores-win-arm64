@@ -56,17 +56,23 @@ jobs:
 
       - name: Recipe (this core's line in cores.txt)
         id: recipe
-        shell: bash
+        # PowerShell, not Git Bash: Git Bash is an x64 program here, and on
+        # these Arm64 runners it sometimes crashes on its first command
+        # (exit code -2147483644). PowerShell runs natively on Arm64.
+        shell: pwsh
         run: |
-          IFS='|' read -r _ _ kind dir makefile extra < <(grep -E "^$CORE\|" cores.txt)
-          case "$kind" in
-            make|cmake|vs-make|vs-cmake) ;;
-            *) echo "Unknown build kind '$kind' for $CORE in cores.txt"; exit 1 ;;
-          esac
-          {
-            echo "kind=$kind"; echo "dir=$dir"
-            echo "makefile=$makefile"; echo "extra=$extra"
-          } >> "$GITHUB_OUTPUT"
+          # core|url|kind|dir|makefile|extra
+          $line = Get-Content cores.txt | Where-Object { $_ -like "$env:CORE|*" } | Select-Object -First 1
+          if (-not $line) { Write-Output "No line for $env:CORE in cores.txt"; exit 1 }
+          $f = $line.Split('|', 6)
+          $kind = $f[2]
+          if ($kind -notin 'make', 'cmake', 'vs-make', 'vs-cmake') {
+            Write-Output "Unknown build kind '$kind' for $env:CORE in cores.txt"; exit 1
+          }
+          @(
+            "kind=$kind", "dir=$($f[3])",
+            "makefile=$($f[4])", "extra=$(if ($f.Count -gt 5) { $f[5] })"
+          ) | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       # MSYS2 for every core: clang builds use its Arm64 toolchain, and the
       # Visual Studio make builds still need its GNU make and shell tools.
@@ -103,8 +109,16 @@ jobs:
         run: |
           # Only the pinned commit; falls back to a full fetch if the server
           # refuses a shallow fetch of a commit that isn't a branch tip.
-          git submodule update --init --depth 1 -- "cores/$CORE" \
-            || git submodule update --init -- "cores/$CORE"
+          # Up to 4 tries, 30 s then 60 s apart: GitHub sometimes refuses a
+          # clone (403) while many jobs clone at once, and git's own retry
+          # comes too soon to help.
+          for wait in 30 60 60 0; do
+            git submodule update --init --depth 1 -- "cores/$CORE" \
+              || git submodule update --init -- "cores/$CORE" \
+              && break
+            [ "$wait" = 0 ] && exit 1
+            echo "Clone failed, trying again in $wait s"; sleep "$wait"
+          done
           # The core's own submodules, separately: some list one git can't
           # fetch (mupen64plus_next has a nested gnulib with no URL), which
           # its libretro build doesn't use. A real gap fails at the build.
