@@ -62,7 +62,8 @@ mednafen_vb|https://github.com/libretro/beetle-vb-libretro|make|.|Makefile|
 # -DCMAKE_CXX_FLAGS_INIT=/wd4065: Dolphin turns every warning into an error
 #   (/WX), and Visual Studio 2026 warns (C4065) about a switch with only a
 #   default: in DolphinLibretro/Video.cpp. Build-only.
-dolphin|https://github.com/libretro/dolphin|vs-cmake|.||-DLIBRETRO=ON -DCMAKE_CXX_FLAGS_INIT=/wd4065
+# No LTO: with /GL, Dolphin's /experimental:deterministic warns that full paths go into its objects (C5049), and its /WX makes that an error.
+dolphin|https://github.com/libretro/dolphin|vs-cmake|.||-DLIBRETRO=ON -DCMAKE_CXX_FLAGS_INIT=/wd4065 SV_NO_LTO=1
 opera|https://github.com/libretro/opera-libretro|make|.|Makefile|
 # std::atomic used without <atomic>, which newer libc++ no longer pulls in.
 # Build-only.
