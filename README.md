@@ -39,6 +39,5 @@ and speed as on other platforms.
 
 | Core | Setting | Effect |
 | --- | --- | --- |
-| mupen64plus_next | `WITH_DYNAREC=`, `SV_CFLAGS=-DNO_ASM` | No CPU dynarec: the N64 CPU runs on the interpreter, much slower. Its Arm64 dynarec is POSIX-only; a Windows port is planned in a fork. |
-| mupen64plus_next | `HAVE_PARALLEL_RSP=0` | No paraLLEl RSP JIT: the RSP runs on HLE, or on cxd4 for LLE, which is slower. Its Arm64 JIT is POSIX-only. |
+| mupen64plus_next | Built from the LiamGFX fork | Its Arm64 CPU dynarec and paraLLEl RSP JIT got Windows support there (upstream's are Linux/Android-only). Same features and speed as Android once tested on a device. |
 | scummvm | `USE_LIBCO=0` | Game loop on a thread instead of libco: same features, different mechanism (needs a test on a device). |
