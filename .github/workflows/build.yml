@@ -171,12 +171,15 @@ jobs:
           SRC: cores/${{ matrix.core }}/${{ steps.recipe.outputs.dir }}
           MAKEFILE: ${{ steps.recipe.outputs.makefile }}
           EXTRA: ${{ steps.recipe.outputs.extra }}
-          LTO: ${{ steps.recipe.outputs.lto }}
+          # Not "LTO": make passes the environment to the Makefiles, and
+          # several read their own LTO variable (snes9x adds it to every
+          # compile, opera adds GCC-only -fipa-pta).
+          SV_LTO: ${{ steps.recipe.outputs.lto }}
         run: |
           # -O3 and ThinLTO for every core (Dec 18), ThinLTO off where
           # cores.txt says SV_NO_LTO=1. No fast-math: it changes results
           # emulation depends on.
-          lto=""; [ "$LTO" = 1 ] && lto="-flto=thin"
+          lto=""; [ "$SV_LTO" = 1 ] && lto="-flto=thin"
           export SV_OPT="-O3 $lto"   # read by tools/cc-wrap
           if [ "$KIND" = make ]; then
             # platform=win: the libretro Makefiles' MSYS2/MinGW target, the
@@ -215,14 +218,17 @@ jobs:
         env:
           SRC: cores\${{ matrix.core }}\${{ steps.recipe.outputs.dir }}
           EXTRA: ${{ steps.recipe.outputs.extra }}
-          LTO: ${{ steps.recipe.outputs.lto }}
+          # Not "LTO": make passes the environment to the Makefiles, and
+          # several read their own LTO variable (snes9x adds it to every
+          # compile, opera adds GCC-only -fipa-pta).
+          SV_LTO: ${{ steps.recipe.outputs.lto }}
         run: |
           call tools\vs-arm64.cmd || exit /b 1
           rem Visual Studio's link-time optimisation (/GL and /LTCG, which
           rem CMake adds for this setting) unless cores.txt says SV_NO_LTO=1.
           rem Release is already /O2, Visual Studio's fastest.
           set "IPO="
-          if "%LTO%"=="1" set "IPO=-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON"
+          if "%SV_LTO%"=="1" set "IPO=-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON"
           rem MultiThreaded: the C/C++ runtime linked in, so the core needs no
           rem Visual C++ runtime DLLs next to it (checked below).
           cmake -S "%SRC%" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded %IPO% %EXTRA% || exit /b 1

@@ -68,5 +68,15 @@ extra=(${SV_CFLAGS:-})
 # too (lld then optimises across the whole core); llvm-ar (tools/ar-wrap)
 # already stores the LTO objects in static libraries.
 # shellcheck disable=SC2206  # split on purpose
-extra+=(${SV_OPT:-})
+opt=(${SV_OPT:-})
+# mupen64plus_next reads its asm_defines.o with `strings` to make the
+# assembler's header (asm_defines_gas.h); an LTO object holds compiler
+# bitcode instead of those strings, so that one file is compiled without it.
+for a in "${args[@]}"; do
+  if [[ $a == *asm_defines.c ]]; then
+    for i in "${!opt[@]}"; do [[ ${opt[i]} == -flto* ]] && unset 'opt[i]'; done
+    break
+  fi
+done
+extra+=("${opt[@]}")
 exec "$cc" "${args[@]}" "${extra[@]}"
