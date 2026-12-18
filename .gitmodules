@@ -40,7 +40,7 @@
 	shallow = true
 [submodule "cores/mupen64plus_next"]
 	path = cores/mupen64plus_next
-	url = https://github.com/LiamGFX/mupen64plus-libretro-nx
+	url = https://github.com/libretro/mupen64plus-libretro-nx
 	shallow = true
 [submodule "cores/fceumm"]
 	path = cores/fceumm

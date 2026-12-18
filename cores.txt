@@ -33,15 +33,13 @@ fbneo|https://github.com/libretro/FBNeo|make|src/burner/libretro|Makefile|
 freeintv|https://github.com/libretro/FreeIntv|make|.|Makefile|
 mednafen_pce_fast|https://github.com/libretro/beetle-pce-fast-libretro|make|.|Makefile|
 mednafen_supergrafx|https://github.com/libretro/beetle-supergrafx-libretro|make|.|Makefile|
-# From the LiamGFX fork, which adds Windows support to the two Arm64 JITs
-# (upstream's are Linux/Android-only): the CPU dynarec (new_dynarec: x18 kept
-# out of the register allocator, VirtualProtect, FlushInstructionCache, COFF
-# symbols in linkage_arm64.S) and the paraLLEl RSP JIT (GNU lightning: x18
-# kept out, no sysconf).
+# Built with patches/mupen64plus_next.patch (see patches/README.md), which
+# adds Windows support to its two Arm64 JITs: the CPU dynarec and the
+# paraLLEl RSP JIT (upstream's are Linux/Android-only).
 #  ARCH=aarch64           MSYS2's uname says x86_64 on these runners, which
 #                         makes the Makefile pick the x86-64 dynarec and SSE2.
 #  WITH_DYNAREC=aarch64   The Arm64 dynarec, as on Android.
-mupen64plus_next|https://github.com/LiamGFX/mupen64plus-libretro-nx|make|.|Makefile|ARCH=aarch64 WITH_DYNAREC=aarch64
+mupen64plus_next|https://github.com/libretro/mupen64plus-libretro-nx|make|.|Makefile|ARCH=aarch64 WITH_DYNAREC=aarch64
 fceumm|https://github.com/libretro/libretro-fceumm|make|.|Makefile.libretro|
 gambatte|https://github.com/libretro/gambatte-libretro|make|.|Makefile|
 # -DZLIB_USE_STATIC_LIBS=ON: link MSYS2's static zlib (libz.a) into the DLL,

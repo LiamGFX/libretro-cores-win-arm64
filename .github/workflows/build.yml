@@ -125,6 +125,12 @@ jobs:
           git -C "cores/$CORE" submodule update --init --recursive --depth 1 \
             || echo "::warning::Some of $CORE's own submodules could not be fetched"
           git -C "cores/$CORE" log -1 --format='%H %cs %s'
+          # Our fixes for Windows on Arm64 (patches/<core>.patch, each one
+          # explained in patches/README.md). A patch that no longer applies to
+          # a newer upstream commit stops this core's build here.
+          if [ -f "patches/$CORE.patch" ]; then
+            git -C "cores/$CORE" apply --verbose "$PWD/patches/$CORE.patch"
+          fi
           # Only a DLL the build writes after this counts: some cores keep an
           # old x86 build in their repo (Genesis Plus GX's builds/ folder).
           touch .build-start
