@@ -83,9 +83,13 @@ jobs:
               # links clang's C++ runtime into the DLL, so the core needs no
               # libc++.dll next to it (checked below); compile steps ignore it.
               flags="-static -Wno-unused-command-line-argument"
+              # tools/cc-wrap drops the GNU-ld-only version script that lld
+              # rejects (see the script).
+              wrap="bash $PWD/tools/cc-wrap"
               # shellcheck disable=SC2086  # $extra is a list of make args
               make -C "$src" -f "$makefile" -j"$(nproc)" platform=win \
-                "CC=clang $flags" "CXX=clang++ $flags" AR=llvm-ar $extra
+                "CC=$wrap clang $flags" "CXX=$wrap clang++ $flags" \
+                AR=llvm-ar $extra
               ;;
             cmake)
               # shellcheck disable=SC2086
@@ -106,6 +110,10 @@ jobs:
           dll="out/${CORE}_libretro.dll"
           llvm-objdump -f "$dll" | grep -q 'coff-arm64' \
             || { llvm-objdump -f "$dll"; echo "Not an Arm64 DLL"; exit 1; }
+          # The libretro entry points must be exported (the version script
+          # that used to pick them is dropped, see tools/cc-wrap).
+          llvm-objdump -p "$dll" | grep -qw retro_run \
+            || { echo "retro_run is not exported"; exit 1; }
           imports=$(llvm-objdump -p "$dll" | sed -n 's/.*DLL Name: //p')
           echo "$imports"
           # Everything here must ship with Windows: the C++/pthread/zlib/SDL

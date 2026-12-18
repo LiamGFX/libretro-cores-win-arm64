@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Compiler wrapper for the libretro Makefiles' Windows (platform=win) target.
+# Usage: bash tools/cc-wrap <compiler> [args...]
+#
+# Those Makefiles were written for GCC and GNU ld, and pass a GNU linker
+# version script (-Wl,--version-script=link.T) to export only the retro_*
+# functions. LLVM's linker (lld) doesn't take version scripts for Windows
+# DLLs and stops with "unknown argument". It isn't needed there: libretro.h
+# marks every retro_* function __declspec(dllexport) on Windows, so those are
+# the DLL's exports anyway (the workflow checks retro_run is exported).
+# This drops only the version-script parts of -Wl, options; everything else
+# goes to the compiler unchanged.
+cc="$1"; shift
+args=()
+drop_next=0   # "-Wl,--version-script" "-Wl,link.T": the file comes next
+for a in "$@"; do
+  if [[ $a != -Wl,* ]]; then
+    args+=("$a"); continue
+  fi
+  IFS=, read -ra parts <<< "${a#-Wl,}"
+  kept=()
+  for p in "${parts[@]}"; do
+    if (( drop_next )); then drop_next=0; continue; fi
+    case "$p" in
+      --version-script|-version-script) drop_next=1 ;;
+      --version-script=*|-version-script=*) ;;
+      *) kept+=("$p") ;;
+    esac
+  done
+  if (( ${#kept[@]} )); then
+    old=$IFS; IFS=,; args+=("-Wl,${kept[*]}"); IFS=$old
+  fi
+done
+exec "$cc" "${args[@]}"
