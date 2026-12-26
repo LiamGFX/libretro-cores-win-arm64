@@ -98,6 +98,13 @@ swanstation|https://github.com/libretro/swanstation|cmake|.||-DBUILD_LIBRETRO_CO
 #  SV_CFLAGS=-DWIN32_LEAN_AND_MEAN  As ScummVM's own Windows builds: without
 #                      it, windows.h pulls in msxml.h, whose abort() method
 #                      collides with ScummVM's abort() ban (common/forbidden.h).
+#  FORCE_OPENGLES2=1   OpenGL ES build (the Makefile's own switch; platform=win
+#                      alone picks desktop OpenGL): Windows on Arm has no
+#                      native OpenGL driver, and mdex offers cores OpenGL ES 3
+#                      only, through ANGLE. The desktop-OpenGL build was
+#                      refused hardware rendering and drew in software. The
+#                      core gets its GL functions from the frontend when it
+#                      starts, so it links no ANGLE library.
 # tools/cc-wrap also moves its bundled libmad folder (a file named "version")
 # behind libc++'s own <version> header.
-scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makefile|platform=win TARGET_64BIT=1 USE_LIBCO=0 SV_CFLAGS=-DWIN32_LEAN_AND_MEAN
+scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makefile|platform=win TARGET_64BIT=1 USE_LIBCO=0 FORCE_OPENGLES2=1 SV_CFLAGS=-DWIN32_LEAN_AND_MEAN
