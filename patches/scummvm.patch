@@ -1,0 +1,100 @@
+diff --git a/backends/platform/libretro/src/libretro-gl-context-handoff.cpp b/backends/platform/libretro/src/libretro-gl-context-handoff.cpp
+index 18002b6..e4e96bc 100644
+--- a/backends/platform/libretro/src/libretro-gl-context-handoff.cpp
++++ b/backends/platform/libretro/src/libretro-gl-context-handoff.cpp
+@@ -173,6 +173,49 @@ static wglMakeCurrent_t       _wglMakeCurrent       = NULL;
+ static HDC   _wgl_dc  = NULL;
+ static HGLRC _wgl_ctx = NULL;
+ 
++/* EGL on Windows: a frontend that gives the core an OpenGL ES context through
++ * ANGLE makes it current with EGL, not WGL, so the WGL calls above see no
++ * context and the emulation thread would get none. Only a libEGL.dll the
++ * frontend has already loaded is used (no LoadLibrary): if it is not in the
++ * process, the context cannot be an EGL one. Which of the two holds the
++ * context is decided at each release, as both libraries can be loaded. */
++#define LOCAL_EGL_DRAW       0x3059
++#define LOCAL_EGL_READ       0x305A
++
++typedef void *(WINAPI *eglGetCurrentDisplay_t)(void);
++typedef void *(WINAPI *eglGetCurrentContext_t)(void);
++typedef void *(WINAPI *eglGetCurrentSurface_t)(int readdraw);
++typedef unsigned (WINAPI *eglMakeCurrent_t)(void *dpy, void *draw, void *read, void *ctx);
++
++static eglGetCurrentDisplay_t _eglGetCurrentDisplay = NULL;
++static eglGetCurrentContext_t _eglGetCurrentContext = NULL;
++static eglGetCurrentSurface_t _eglGetCurrentSurface = NULL;
++static eglMakeCurrent_t       _eglMakeCurrent       = NULL;
++
++static void *_egl_dpy  = NULL;
++static void *_egl_ctx  = NULL;
++static void *_egl_draw = NULL;
++static void *_egl_read = NULL;
++/* The context released last was an EGL one (else a WGL one). */
++static bool  _held_is_egl = false;
++
++static bool probeWinEGL(void) {
++	HMODULE lib = GetModuleHandleA("libEGL.dll");
++	if (!lib)
++		return false;
++
++	_eglGetCurrentDisplay = (eglGetCurrentDisplay_t)(void *)GetProcAddress(lib, "eglGetCurrentDisplay");
++	_eglGetCurrentContext = (eglGetCurrentContext_t)(void *)GetProcAddress(lib, "eglGetCurrentContext");
++	_eglGetCurrentSurface = (eglGetCurrentSurface_t)(void *)GetProcAddress(lib, "eglGetCurrentSurface");
++	_eglMakeCurrent       = (eglMakeCurrent_t)(void *)GetProcAddress(lib, "eglMakeCurrent");
++
++	if (_eglGetCurrentDisplay && _eglGetCurrentContext && _eglGetCurrentSurface && _eglMakeCurrent)
++		return true;
++
++	_eglGetCurrentContext = NULL;
++	return false;
++}
++
+ static bool probeWGL(void) {
+ 	HMODULE lib = GetModuleHandleA("opengl32.dll");
+ 	if (!lib)
+@@ -199,7 +242,10 @@ static ContextBackend probeBackend(void) {
+ #elif defined(CONTEXT_BACKEND_CGL)
+ 	return probeCGL() ? kBackendCGL : kBackendNone;
+ #elif defined(CONTEXT_BACKEND_WGL)
+-	return probeWGL() ? kBackendWGL : kBackendNone;
++	/* Both are probed: kBackendWGL stands for "Windows", EGL or WGL. */
++	bool egl = probeWinEGL();
++	bool wgl = probeWGL();
++	return (egl || wgl) ? kBackendWGL : kBackendNone;
+ #else
+ 	return kBackendNone;
+ #endif
+@@ -251,6 +297,21 @@ void retro_gl_context_release(void) {
+ 		return;
+ #elif defined(CONTEXT_BACKEND_WGL)
+ 	case kBackendWGL:
++		if (_eglGetCurrentContext) {
++			_egl_dpy = _eglGetCurrentDisplay();
++			_egl_ctx = _eglGetCurrentContext();
++			if (_egl_dpy && _egl_ctx) {
++				_egl_draw = _eglGetCurrentSurface(LOCAL_EGL_DRAW);
++				_egl_read = _eglGetCurrentSurface(LOCAL_EGL_READ);
++				_eglMakeCurrent(_egl_dpy, NULL, NULL, NULL);
++				_held_is_egl = true;
++				_held = true;
++				return;
++			}
++		}
++		if (!_wglGetCurrentDC || !_wglGetCurrentContext || !_wglMakeCurrent)
++			return;
++		_held_is_egl = false;
+ 		_wgl_dc = _wglGetCurrentDC();
+ 		_wgl_ctx = _wglGetCurrentContext();
+ 		if (!_wgl_dc || !_wgl_ctx)
+@@ -285,7 +346,10 @@ void retro_gl_context_acquire(void) {
+ 		return;
+ #elif defined(CONTEXT_BACKEND_WGL)
+ 	case kBackendWGL:
+-		_wglMakeCurrent(_wgl_dc, _wgl_ctx);
++		if (_held_is_egl)
++			_eglMakeCurrent(_egl_dpy, _egl_draw, _egl_read, _egl_ctx);
++		else
++			_wglMakeCurrent(_wgl_dc, _wgl_ctx);
+ 		return;
+ #endif
+ 	default:
