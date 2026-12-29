@@ -10,3 +10,29 @@ index f6e6360..bed5699 100644
  
  
  /***************************************************************************
+diff --git a/src/osd/modules/input/input_common.cpp b/src/osd/modules/input/input_common.cpp
+index 0433e84..38f9c73 100644
+--- a/src/osd/modules/input/input_common.cpp
++++ b/src/osd/modules/input/input_common.cpp
+@@ -28,7 +28,7 @@
+ #define KEY_TRANS_WIN32(disc, virtual)
+ #endif
+ 
+-#if defined(OSD_SDL) || defined(SDLMAME_WIN32)
++#if defined(OSD_SDL) || (defined(SDLMAME_WIN32) && !defined(__LIBRETRO__))
+ #ifdef SDLMAME_SDL3
+ #include <SDL3/SDL.h>
+ #else
+diff --git a/src/osd/modules/input/input_common.h b/src/osd/modules/input/input_common.h
+index 4b4ec70..29dfe3e 100644
+--- a/src/osd/modules/input/input_common.h
++++ b/src/osd/modules/input/input_common.h
+@@ -182,7 +182,7 @@ struct key_trans_entry
+ {
+ 	input_item_id   mame_key;
+ 
+-#if defined(OSD_SDL) || defined(SDLMAME_WIN32)
++#if defined(OSD_SDL) || (defined(SDLMAME_WIN32) && !defined(__LIBRETRO__))
+ 	int             sdl_scancode;
+ #endif
+ #if defined(OSD_WINDOWS) || defined(SDLMAME_WIN32)
