@@ -105,9 +105,11 @@ swanstation|https://github.com/libretro/swanstation|cmake|.||-DBUILD_LIBRETRO_CO
 #                      refused hardware rendering and drew in software. The
 #                      core gets its GL functions from the frontend when it
 #                      starts, so it links no ANGLE library.
+#  SV_CCACHE=1       Its compiled files are kept between runs (the workflow
+#                      has how): a 38-minute build.
 # tools/cc-wrap also moves its bundled libmad folder (a file named "version")
 # behind libc++'s own <version> header.
-scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makefile|platform=win TARGET_64BIT=1 USE_LIBCO=0 FORCE_OPENGLES2=1 SV_CFLAGS=-DWIN32_LEAN_AND_MEAN
+scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makefile|platform=win TARGET_64BIT=1 USE_LIBCO=0 FORCE_OPENGLES2=1 SV_CFLAGS=-DWIN32_LEAN_AND_MEAN SV_CCACHE=1
 # MAME (current): the arcade core, with patches/mame.patch (see
 # patches/README.md). Built with clang, the way MAME's own
 # project builds for Windows on Arm64 (MSYS2 CLANGARM64).
@@ -130,8 +132,10 @@ scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makef
 #  SV_NO_LTO=1    MAME is larger than every other core put together; ThinLTO
 #                 over it may not fit the runner's memory or the 6-hour job
 #                 limit (not tried).
+#  SV_CCACHE=1    Its compiled files are kept between runs (the workflow has
+#                 how): the largest build here by far.
 # All build-only.
-mame|https://github.com/libretro/mame|make|.|Makefile.libretro|CC=$(SV_TOOLS)/mame-cc CXX=$(SV_TOOLS)/mame-cxx AR=llvm-ar SV_CXXFLAGS=-includealgorithm -k SV_NO_LTO=1
+mame|https://github.com/libretro/mame|make|.|Makefile.libretro|CC=$(SV_TOOLS)/mame-cc CXX=$(SV_TOOLS)/mame-cxx AR=llvm-ar SV_CXXFLAGS=-includealgorithm -k SV_NO_LTO=1 SV_CCACHE=1
 # melonDS DS (Nintendo DS). Its own CMake build, with clang. Nothing set yet:
 # its defaults (JIT on, OpenGL renderer offered) are tried as they are.
 melondsds|https://github.com/JesseTG/melonds-ds|cmake|.||

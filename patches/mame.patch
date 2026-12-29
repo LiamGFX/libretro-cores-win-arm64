@@ -1,0 +1,12 @@
+diff --git a/src/lib/formats/rpk.h b/src/lib/formats/rpk.h
+index f6e6360..bed5699 100644
+--- a/src/lib/formats/rpk.h
++++ b/src/lib/formats/rpk.h
+@@ -19,6 +19,7 @@
+ #include <cassert>
+ #include <list>
+ #include <optional>
++#include <vector>
+ 
+ 
+ /***************************************************************************

@@ -23,6 +23,11 @@
 # as soon as they are ready, before the build, so a failed build keeps them
 # too. Add 1 to ENV_VERSION below after changing the MSYS2 package list, or
 # to start both again from nothing.
+#
+# The slowest clang cores (SV_CCACHE=1 on their line in cores.txt) also keep
+# their compiled files (ccache): a source file compiled before with the same
+# options is not compiled again. Saved after the build even when it fails or
+# is stopped, so the next run continues from what this one compiled.
 name: Build cores
 
 on:
@@ -40,6 +45,9 @@ concurrency:
 env:
   CACHE_VERSION: '1'
   ENV_VERSION: '1'
+  # The most a core's kept compiled files may take, compressed (ccache drops
+  # the least used past this). The repo's whole cache space is 10 GB.
+  CCACHE_SIZE: 4G
 
 jobs:
   list:
@@ -92,6 +100,13 @@ jobs:
             $lto = '0'
             $extra = ($extra -replace '(^|\s)SV_NO_LTO=1(?=\s|$)', '').Trim()
           }
+          # SV_CCACHE=1 keeps this core's compiled files between runs (the
+          # top of this file has why); the workflow's flag too.
+          $ccache = '0'
+          if ($extra -match '(^|\s)SV_CCACHE=1(\s|$)') {
+            $ccache = '1'
+            $extra = ($extra -replace '(^|\s)SV_CCACHE=1(?=\s|$)', '').Trim()
+          }
           if ($kind -notin 'make', 'cmake', 'vs-make', 'vs-cmake') {
             Write-Output "Unknown build kind '$kind' for $env:CORE in cores.txt"; exit 1
           }
@@ -103,7 +118,7 @@ jobs:
           $linehash = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($line)) | ForEach-Object { $_.ToString('x2') })
           @(
             "kind=$kind", "dir=$($f[3])",
-            "makefile=$($f[4])", "extra=$extra", "lto=$lto",
+            "makefile=$($f[4])", "extra=$extra", "lto=$lto", "ccache=$ccache",
             "commit=$commit", "linehash=$linehash"
           ) | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
@@ -144,8 +159,10 @@ jobs:
           update: true
           # diffutils: cmp, used by ScummVM's configure scripts.
           # python: MAME's build scripts.
+          # ccache: kept compiled files, for the SV_CCACHE=1 cores.
           install: >-
             git make zip diffutils
+            mingw-w64-clang-aarch64-ccache
             mingw-w64-clang-aarch64-toolchain
             mingw-w64-clang-aarch64-python
             mingw-w64-clang-aarch64-cmake
@@ -159,8 +176,10 @@ jobs:
           update: true
           # diffutils: cmp, used by ScummVM's configure scripts.
           # python: MAME's build scripts.
+          # ccache: kept compiled files, for the SV_CCACHE=1 cores.
           install: >-
             git make zip diffutils
+            mingw-w64-clang-aarch64-ccache
             mingw-w64-clang-aarch64-toolchain
             mingw-w64-clang-aarch64-python
             mingw-w64-clang-aarch64-cmake
@@ -267,9 +286,21 @@ jobs:
           # Forward slashes: the path goes to clang and make.
           "SV_ANGLE=$((Resolve-Path angle).Path -replace '\\','/')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # This core's compiled files of the newest earlier run (SV_CCACHE=1).
+      # Each run saves its own copy under a new key (a kept copy can't be
+      # replaced); GitHub drops the old ones as the repo's cache space fills.
+      - uses: actions/cache/restore@v4
+        if: steps.cache.outputs.cache-hit != 'true' && steps.recipe.outputs.ccache == '1'
+        with:
+          path: .ccache
+          key: ccache-${{ env.ENV_VERSION }}-${{ matrix.core }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ccache-${{ env.ENV_VERSION }}-${{ matrix.core }}-
+
       - name: Build (clang)
         if: steps.cache.outputs.cache-hit != 'true' && (steps.recipe.outputs.kind == 'make' || steps.recipe.outputs.kind == 'cmake')
         env:
+          SV_CCACHE: ${{ steps.recipe.outputs.ccache }}
           KIND: ${{ steps.recipe.outputs.kind }}
           SRC: cores/${{ matrix.core }}/${{ steps.recipe.outputs.dir }}
           MAKEFILE: ${{ steps.recipe.outputs.makefile }}
@@ -288,6 +319,16 @@ jobs:
           # names a script in it as its compiler (mame): the same at every
           # level of a build that runs make inside make.
           export SV_TOOLS="$PWD/tools"
+          if [ "$SV_CCACHE" = 1 ]; then
+            # ccache's own clang and clang++ come first on PATH: whatever
+            # runs "clang" (tools/cc-wrap, CMake) gets ccache, which looks
+            # the file up and runs the real clang only when it has to.
+            export CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE="$CCACHE_SIZE"
+            export PATH="$MINGW_PREFIX/lib/ccache/bin:$PATH"
+            ccache --zero-stats
+            # How much was reused, in the log, however the build ends.
+            trap 'ccache --show-stats' EXIT
+          fi
           if [ "$KIND" = make ]; then
             # platform=win: the libretro Makefiles' MSYS2/MinGW target, the
             # one whose Arm64 code paths match their Android arm64 builds.
@@ -360,6 +401,13 @@ jobs:
           rem 2017 in its default folder and use its x86-hosted compiler; point
           rem them at this Visual Studio and its native Arm64 compiler instead.
           make -C "%SRC%" -f "%MAKEFILE%" -j%NUMBER_OF_PROCESSORS% "VsInstallRoot=%VSROOT:\=/%" "VCCompilerToolsBinDir=%VCToolsInstallDir%bin\HostARM64" %EXTRA% || exit /b 1
+
+      # The compiled files, kept even when the build failed or was stopped.
+      - uses: actions/cache/save@v4
+        if: always() && steps.cache.outputs.cache-hit != 'true' && steps.recipe.outputs.ccache == '1'
+        with:
+          path: .ccache
+          key: ccache-${{ env.ENV_VERSION }}-${{ matrix.core }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Collect the DLL
         if: steps.cache.outputs.cache-hit != 'true'
