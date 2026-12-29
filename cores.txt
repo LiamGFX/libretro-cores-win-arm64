@@ -118,13 +118,16 @@ scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makef
 #  CC= CXX=       tools/mame-cc and tools/mame-cxx: the usual tools/cc-wrap
 #                 compiler as one word, which this Makefile needs (the reason
 #                 is in tools/mame-cc). $(SV_TOOLS) is set by the workflow.
+#  SV_CXXFLAGS=-includealgorithm  Its netlist code (plib/ptypes.h) calls
+#                 std::copy without <algorithm>, which the libc++ of MSYS2's
+#                 clang no longer pulls in. Build-only.
 #  AR=llvm-ar     One word too. MAME always gives ar its operation, so
 #                 tools/ar-wrap isn't needed.
 #  SV_NO_LTO=1    MAME is larger than every other core put together; ThinLTO
 #                 over it may not fit the runner's memory or the 6-hour job
 #                 limit (not tried).
 # All build-only.
-mame|https://github.com/libretro/mame|make|.|Makefile.libretro|CC=$(SV_TOOLS)/mame-cc CXX=$(SV_TOOLS)/mame-cxx AR=llvm-ar SV_NO_LTO=1
+mame|https://github.com/libretro/mame|make|.|Makefile.libretro|CC=$(SV_TOOLS)/mame-cc CXX=$(SV_TOOLS)/mame-cxx AR=llvm-ar SV_CXXFLAGS=-includealgorithm SV_NO_LTO=1
 # melonDS DS (Nintendo DS). Its own CMake build, with clang. Nothing set yet:
 # its defaults (JIT on, OpenGL renderer offered) are tried as they are.
 melondsds|https://github.com/JesseTG/melonds-ds|cmake|.||
