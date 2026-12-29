@@ -125,3 +125,15 @@ scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makef
 #                 limit (not tried).
 # All build-only.
 mame|https://github.com/libretro/mame|make|.|Makefile.libretro|CC=$(SV_TOOLS)/mame-cc CXX=$(SV_TOOLS)/mame-cxx AR=llvm-ar SV_NO_LTO=1
+# melonDS DS (Nintendo DS). Its own CMake build, with clang. Nothing set yet:
+# its defaults (JIT on, OpenGL renderer offered) are tried as they are.
+melondsds|https://github.com/JesseTG/melonds-ds|cmake|.||
+# PPSSPP (PSP). Built with Visual Studio, upstream's Windows compiler, through
+# its CMake build: the libretro Makefile's Visual Studio target only knows
+# x86 and x64 (its own note there: "What about ARM?").
+#  -DLIBRETRO=ON         The libretro core, not the app.
+#  -DFORCED_CPU=aarch64  Its CPU check only knows "aarch64"/"arm64" in lower
+#                        case, and CMake on Windows reports "ARM64"; this is
+#                        its own switch for naming the CPU. Build-only: picks
+#                        its Arm64 code and recompiler.
+ppsspp|https://github.com/hrydgard/ppsspp|vs-cmake|.||-DLIBRETRO=ON -DFORCED_CPU=aarch64
