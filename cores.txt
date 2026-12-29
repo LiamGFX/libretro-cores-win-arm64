@@ -108,7 +108,8 @@ swanstation|https://github.com/libretro/swanstation|cmake|.||-DBUILD_LIBRETRO_CO
 # tools/cc-wrap also moves its bundled libmad folder (a file named "version")
 # behind libc++'s own <version> header.
 scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makefile|platform=win TARGET_64BIT=1 USE_LIBCO=0 FORCE_OPENGLES2=1 SV_CFLAGS=-DWIN32_LEAN_AND_MEAN
-# MAME (current): the arcade core. Built with clang, the way MAME's own
+# MAME (current): the arcade core, with patches/mame.patch (see
+# patches/README.md). Built with clang, the way MAME's own
 # project builds for Windows on Arm64 (MSYS2 CLANGARM64).
 #  (no ARCH=)     Unlike the other cores' Makefiles, this one hands ARCH on
 #                 to every compile as an option ("arm64": no such file). The
@@ -123,11 +124,14 @@ scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makef
 #                 clang no longer pulls in. Build-only.
 #  AR=llvm-ar     One word too. MAME always gives ar its operation, so
 #                 tools/ar-wrap isn't needed.
+#  -k             make keeps going after an error, so one run's log lists
+#                 every compile error (each run is long). The build still
+#                 fails if anything failed.
 #  SV_NO_LTO=1    MAME is larger than every other core put together; ThinLTO
 #                 over it may not fit the runner's memory or the 6-hour job
 #                 limit (not tried).
 # All build-only.
-mame|https://github.com/libretro/mame|make|.|Makefile.libretro|CC=$(SV_TOOLS)/mame-cc CXX=$(SV_TOOLS)/mame-cxx AR=llvm-ar SV_CXXFLAGS=-includealgorithm SV_NO_LTO=1
+mame|https://github.com/libretro/mame|make|.|Makefile.libretro|CC=$(SV_TOOLS)/mame-cc CXX=$(SV_TOOLS)/mame-cxx AR=llvm-ar SV_CXXFLAGS=-includealgorithm -k SV_NO_LTO=1
 # melonDS DS (Nintendo DS). Its own CMake build, with clang. Nothing set yet:
 # its defaults (JIT on, OpenGL renderer offered) are tried as they are.
 melondsds|https://github.com/JesseTG/melonds-ds|cmake|.||
