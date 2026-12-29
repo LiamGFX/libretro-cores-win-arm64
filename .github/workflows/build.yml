@@ -16,6 +16,13 @@
 # tools/. Such a core's job skips the toolchain and the build. Add 1 to
 # CACHE_VERSION below after changing the build steps here, so every core is
 # built again.
+#
+# A core that does get built starts from what earlier runs downloaded (also
+# actions/cache): the installed MSYS2 with its toolchain, and the core's git
+# data, so a run fetches only the commits it doesn't have yet. Both are saved
+# as soon as they are ready, before the build, so a failed build keeps them
+# too. Add 1 to ENV_VERSION below after changing the MSYS2 package list, or
+# to start both again from nothing.
 name: Build cores
 
 on:
@@ -32,6 +39,7 @@ concurrency:
 
 env:
   CACHE_VERSION: '1'
+  ENV_VERSION: '1'
 
 jobs:
   list:
@@ -116,9 +124,20 @@ jobs:
       # On some runners MSYS2's first-run keyring setup stops part way, and
       # pacman then rejects every package database ("unknown trust"); the
       # same setup runs once more if the first try fails.
+      #
+      # The installed MSYS2 of an earlier run, if there is one (the top of
+      # this file has why). setup-msys2 installs to msys64 under the runner's
+      # temp folder, so that folder is what is kept.
+      - uses: actions/cache/restore@v4
+        id: msys2_kept
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/msys64
+          key: msys2-${{ env.ENV_VERSION }}
+
       - uses: msys2/setup-msys2@v2
         id: msys2
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cache-hit != 'true' && steps.msys2_kept.outputs.cache-hit != 'true'
         continue-on-error: true
         with:
           msystem: CLANGARM64
@@ -146,6 +165,49 @@ jobs:
             mingw-w64-clang-aarch64-python
             mingw-w64-clang-aarch64-cmake
             mingw-w64-clang-aarch64-ninja
+
+      # A fresh install is kept for later runs, now, before the build can fail.
+      - uses: actions/cache/save@v4
+        if: steps.msys2.outcome == 'success' || steps.msys2_retry.outcome == 'success'
+        with:
+          path: ${{ runner.temp }}/msys64
+          key: msys2-${{ env.ENV_VERSION }}
+
+      # With a kept install, setup-msys2 didn't run, so what it sets up for
+      # "shell: msys2 {0}" is made here, the same way it does: an msys2.cmd
+      # on PATH that starts the install's bash (its lines are setup-msys2's
+      # own), and MSYSTEM for the later steps.
+      - name: MSYS2 shell (kept install)
+        if: steps.msys2_kept.outputs.cache-hit == 'true'
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'msys64'
+          $dir = Join-Path $env:RUNNER_TEMP 'setup-msys2'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          @(
+            '@echo off',
+            'setlocal',
+            'IF NOT DEFINED MSYSTEM set MSYSTEM=CLANGARM64',
+            'IF NOT DEFINED MSYS2_PATH_TYPE set MSYS2_PATH_TYPE=minimal',
+            'set CHERE_INVOKING=1',
+            "$root\usr\bin\bash.exe -leo pipefail %*"
+          ) | Set-Content -Encoding ascii (Join-Path $dir 'msys2.cmd')
+          $dir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          'MSYSTEM=CLANGARM64' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      # The core's git data of an earlier run (its own and its submodules',
+      # all under .git/modules): the exact commit's if there is one, else
+      # the newest kept for this core, which the Source step then only tops
+      # up. Only git's data is kept, not the checked-out files, so the build
+      # always starts from a clean checkout.
+      - uses: actions/cache/restore@v4
+        id: source_kept
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: .git/modules/cores/${{ matrix.core }}
+          key: source-${{ env.ENV_VERSION }}-${{ matrix.core }}-${{ steps.recipe.outputs.commit }}
+          restore-keys: |
+            source-${{ env.ENV_VERSION }}-${{ matrix.core }}-
 
       - name: Source (this core only)
         if: steps.cache.outputs.cache-hit != 'true'
@@ -177,6 +239,13 @@ jobs:
           # Only a DLL the build writes after this counts: some cores keep an
           # old x86 build in their repo (Genesis Plus GX's builds/ folder).
           touch .build-start
+
+      # This commit's git data is kept for later runs, before the build.
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true' && steps.source_kept.outputs.cache-hit != 'true'
+        with:
+          path: .git/modules/cores/${{ matrix.core }}
+          key: source-${{ env.ENV_VERSION }}-${{ matrix.core }}-${{ steps.recipe.outputs.commit }}
 
       # ANGLE (OpenGL ES 3 on Direct3D 11) for cores built for OpenGL ES:
       # their cores.txt line uses $(SV_ANGLE). mdex runs games on Windows
@@ -280,7 +349,8 @@ jobs:
           SRC: cores\${{ matrix.core }}\${{ steps.recipe.outputs.dir }}
           MAKEFILE: ${{ steps.recipe.outputs.makefile }}
           EXTRA: ${{ steps.recipe.outputs.extra }}
-          MSYS2_ROOT: ${{ steps.msys2_retry.outputs.msys2-location || steps.msys2.outputs.msys2-location }}
+          # Where setup-msys2 installs, and where a kept install is put back.
+          MSYS2_ROOT: ${{ runner.temp }}\msys64
         run: |
           call tools\vs-arm64.cmd || exit /b 1
           rem MSYS2's make and shell tools go last on PATH, so cl.exe and
