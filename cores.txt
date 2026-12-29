@@ -110,8 +110,11 @@ swanstation|https://github.com/libretro/swanstation|cmake|.||-DBUILD_LIBRETRO_CO
 scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makefile|platform=win TARGET_64BIT=1 USE_LIBCO=0 FORCE_OPENGLES2=1 SV_CFLAGS=-DWIN32_LEAN_AND_MEAN
 # MAME (current): the arcade core. Built with clang, the way MAME's own
 # project builds for Windows on Arm64 (MSYS2 CLANGARM64).
-#  ARCH=arm64     MSYS2's uname says x86_64 on these runners, and the
-#                 Makefile would give MAME's build scripts that CPU.
+#  (no ARCH=)     Unlike the other cores' Makefiles, this one hands ARCH on
+#                 to every compile as an option ("arm64": no such file). The
+#                 CPU it takes from uname instead (x86_64 on these runners)
+#                 only sets a 64-bit define, which is right for Arm64 too;
+#                 MAME's own makefile picks Arm64 from MSYS2's CLANGARM64.
 #  CC= CXX=       tools/mame-cc and tools/mame-cxx: the usual tools/cc-wrap
 #                 compiler as one word, which this Makefile needs (the reason
 #                 is in tools/mame-cc). $(SV_TOOLS) is set by the workflow.
@@ -121,4 +124,4 @@ scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makef
 #                 over it may not fit the runner's memory or the 6-hour job
 #                 limit (not tried).
 # All build-only.
-mame|https://github.com/libretro/mame|make|.|Makefile.libretro|ARCH=arm64 CC=$(SV_TOOLS)/mame-cc CXX=$(SV_TOOLS)/mame-cxx AR=llvm-ar SV_NO_LTO=1
+mame|https://github.com/libretro/mame|make|.|Makefile.libretro|CC=$(SV_TOOLS)/mame-cc CXX=$(SV_TOOLS)/mame-cxx AR=llvm-ar SV_NO_LTO=1
