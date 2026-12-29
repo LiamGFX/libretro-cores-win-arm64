@@ -208,11 +208,12 @@ jobs:
           else
             # -includecstdlib: the same fix tools/cc-wrap applies to make
             # cores, for code that uses std::free/std::abs without including
-            # <cstdlib> (swanstation).
+            # <cstdlib> (swanstation). -includealgorithm: the same for
+            # std::copy without <algorithm> (melonDS DS).
             # shellcheck disable=SC2086
             cmake -S "$SRC" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-              "-DCMAKE_C_FLAGS=$SV_OPT" "-DCMAKE_CXX_FLAGS=-includecstdlib $SV_OPT" \
+              "-DCMAKE_C_FLAGS=$SV_OPT" "-DCMAKE_CXX_FLAGS=-includecstdlib -includealgorithm $SV_OPT" \
               "-DCMAKE_SHARED_LINKER_FLAGS=-static $lto" $EXTRA
             cmake --build build
           fi
