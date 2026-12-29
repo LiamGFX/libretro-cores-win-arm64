@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# MAME's C++ compiler: tools/cc-wrap around clang++, as one word (the reasons
+# are in tools/mame-cc).
+exec bash "$(dirname "$0")/cc-wrap" clang++ -static -Wno-unused-command-line-argument "$@"

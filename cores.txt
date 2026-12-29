@@ -108,3 +108,17 @@ swanstation|https://github.com/libretro/swanstation|cmake|.||-DBUILD_LIBRETRO_CO
 # tools/cc-wrap also moves its bundled libmad folder (a file named "version")
 # behind libc++'s own <version> header.
 scummvm|https://github.com/scummvm/scummvm|make|backends/platform/libretro|Makefile|platform=win TARGET_64BIT=1 USE_LIBCO=0 FORCE_OPENGLES2=1 SV_CFLAGS=-DWIN32_LEAN_AND_MEAN
+# MAME (current): the arcade core. Built with clang, the way MAME's own
+# project builds for Windows on Arm64 (MSYS2 CLANGARM64).
+#  ARCH=arm64     MSYS2's uname says x86_64 on these runners, and the
+#                 Makefile would give MAME's build scripts that CPU.
+#  CC= CXX=       tools/mame-cc and tools/mame-cxx: the usual tools/cc-wrap
+#                 compiler as one word, which this Makefile needs (the reason
+#                 is in tools/mame-cc). $(SV_TOOLS) is set by the workflow.
+#  AR=llvm-ar     One word too. MAME always gives ar its operation, so
+#                 tools/ar-wrap isn't needed.
+#  SV_NO_LTO=1    MAME is larger than every other core put together; ThinLTO
+#                 over it may not fit the runner's memory or the 6-hour job
+#                 limit (not tried).
+# All build-only.
+mame|https://github.com/libretro/mame|make|.|Makefile.libretro|ARCH=arm64 CC=$(SV_TOOLS)/mame-cc CXX=$(SV_TOOLS)/mame-cxx AR=llvm-ar SV_NO_LTO=1

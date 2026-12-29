@@ -95,9 +95,11 @@ jobs:
           msystem: CLANGARM64
           update: true
           # diffutils: cmp, used by ScummVM's configure scripts.
+          # python: MAME's build scripts.
           install: >-
             git make zip diffutils
             mingw-w64-clang-aarch64-toolchain
+            mingw-w64-clang-aarch64-python
             mingw-w64-clang-aarch64-cmake
             mingw-w64-clang-aarch64-ninja
 
@@ -108,9 +110,11 @@ jobs:
           msystem: CLANGARM64
           update: true
           # diffutils: cmp, used by ScummVM's configure scripts.
+          # python: MAME's build scripts.
           install: >-
             git make zip diffutils
             mingw-w64-clang-aarch64-toolchain
+            mingw-w64-clang-aarch64-python
             mingw-w64-clang-aarch64-cmake
             mingw-w64-clang-aarch64-ninja
 
@@ -181,6 +185,10 @@ jobs:
           # emulation depends on.
           lto=""; [ "$SV_LTO" = 1 ] && lto="-flto=thin"
           export SV_OPT="-O3 $lto"   # read by tools/cc-wrap
+          # The tools folder by its full path, for a cores.txt line that
+          # names a script in it as its compiler (mame): the same at every
+          # level of a build that runs make inside make.
+          export SV_TOOLS="$PWD/tools"
           if [ "$KIND" = make ]; then
             # platform=win: the libretro Makefiles' MSYS2/MinGW target, the
             # one whose Arm64 code paths match their Android arm64 builds.

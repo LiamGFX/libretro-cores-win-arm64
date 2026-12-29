@@ -98,3 +98,7 @@
 	path = cores/scummvm
 	url = https://github.com/scummvm/scummvm
 	shallow = true
+[submodule "cores/mame"]
+	path = cores/mame
+	url = https://github.com/libretro/mame
+	shallow = true

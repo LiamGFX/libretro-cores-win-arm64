@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# MAME's compiler: tools/cc-wrap around clang, as one word.
+# The workflow gives the other cores "bash tools/cc-wrap clang -static ..."
+# as CC, but MAME's Makefile.libretro hands its compiler on to a second make
+# unquoted (OVERRIDE_CC=$(CC)), which splits those words. cores.txt names
+# this script by its full path instead ($(SV_TOOLS), set by the workflow).
+# The options are the workflow's own for a clang core: -static links clang's
+# C++ runtime into the DLL, so the core needs no libc++.dll next to it.
+exec bash "$(dirname "$0")/cc-wrap" clang -static -Wno-unused-command-line-argument "$@"
