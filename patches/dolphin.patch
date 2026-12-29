@@ -1,0 +1,19 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index ec6cac9..60ebc00 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -746,8 +746,12 @@ if(ENABLE_VULKAN)
+   endif()
+ endif()
+ 
+-if(NOT (WIN32 AND _M_ARM_64))
+-  # OpenGL is available on all platforms except windows-arm64
++if(LIBRETRO OR NOT (WIN32 AND _M_ARM_64))
++  # OpenGL is available on all platforms except windows-arm64, where Windows
++  # has no desktop OpenGL driver for the standalone app's WGL window. The
++  # libretro core never opens a window: the frontend hands it the context
++  # (GLContextLR), which on windows-arm64 is OpenGL ES 3, so the core keeps
++  # its OpenGL backend there too.
+   add_definitions(-DHAS_OPENGL)
+ endif()
+ 
