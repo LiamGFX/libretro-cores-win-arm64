@@ -10,6 +10,12 @@
 # buildbot builds Windows cores with MSYS2, or with Visual Studio for the
 # cores cores.txt marks vs-make / vs-cmake. A core that fails does not stop
 # the others; the release lists it as failed and keeps the rest.
+#
+# A core's DLL is kept (actions/cache) and used again while nothing that goes
+# into it changes: its pinned commit, its line in cores.txt, its patch and
+# tools/. Such a core's job skips the toolchain and the build. Add 1 to
+# CACHE_VERSION below after changing the build steps here, so every core is
+# built again.
 name: Build cores
 
 on:
@@ -23,6 +29,9 @@ permissions:
 concurrency:
   group: build-cores
   cancel-in-progress: true
+
+env:
+  CACHE_VERSION: '1'
 
 jobs:
   list:
@@ -78,10 +87,29 @@ jobs:
           if ($kind -notin 'make', 'cmake', 'vs-make', 'vs-cmake') {
             Write-Output "Unknown build kind '$kind' for $env:CORE in cores.txt"; exit 1
           }
+          # For the kept DLL's key: the core's pinned commit (from this
+          # repo's tree, the submodule is not fetched yet) and its whole line.
+          $commit = (git ls-tree HEAD "cores/$env:CORE").Split()[2]
+          if (-not $commit) { Write-Output "No pinned commit for cores/$env:CORE"; exit 1 }
+          $sha = [System.Security.Cryptography.SHA256]::Create()
+          $linehash = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($line)) | ForEach-Object { $_.ToString('x2') })
           @(
             "kind=$kind", "dir=$($f[3])",
-            "makefile=$($f[4])", "extra=$extra", "lto=$lto"
+            "makefile=$($f[4])", "extra=$extra", "lto=$lto",
+            "commit=$commit", "linehash=$linehash"
           ) | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      # The DLL of an earlier run with the same inputs (see the top of this
+      # file). On a hit every step up to the upload is skipped; a new DLL is
+      # kept only when this job succeeds.
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: out/${{ matrix.core }}_libretro.dll
+          key: >-
+            core-${{ env.CACHE_VERSION }}-${{ matrix.core }}-${{ steps.recipe.outputs.commit }}-${{
+            steps.recipe.outputs.linehash }}-${{ hashFiles('tools/**') }}-${{
+            hashFiles(format('patches/{0}.patch', matrix.core)) }}
 
       # MSYS2 for every core: clang builds use its Arm64 toolchain, and the
       # Visual Studio make builds still need its GNU make and shell tools.
@@ -90,6 +118,7 @@ jobs:
       # same setup runs once more if the first try fails.
       - uses: msys2/setup-msys2@v2
         id: msys2
+        if: steps.cache.outputs.cache-hit != 'true'
         continue-on-error: true
         with:
           msystem: CLANGARM64
@@ -119,6 +148,7 @@ jobs:
             mingw-w64-clang-aarch64-ninja
 
       - name: Source (this core only)
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           # Only the pinned commit; falls back to a full fetch if the server
           # refuses a shallow fetch of a commit that isn't a branch tip.
@@ -154,7 +184,7 @@ jobs:
       # such a core links ANGLE's libEGL.dll and libGLESv2.dll, which mdex
       # ships. The same pinned ANGLE build as sv2's windows/CMakeLists.txt.
       - name: ANGLE (OpenGL ES cores only)
-        if: contains(steps.recipe.outputs.extra, 'SV_ANGLE')
+        if: steps.cache.outputs.cache-hit != 'true' && contains(steps.recipe.outputs.extra, 'SV_ANGLE')
         shell: pwsh
         env:
           ANGLE_URL: https://github.com/LiamGFX/angle-ios/releases/download/angle-windows-a7c669049d-d3d/angle-windows-arm64-a7c669049d-d3d.tar.gz
@@ -169,7 +199,7 @@ jobs:
           "SV_ANGLE=$((Resolve-Path angle).Path -replace '\\','/')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Build (clang)
-        if: steps.recipe.outputs.kind == 'make' || steps.recipe.outputs.kind == 'cmake'
+        if: steps.cache.outputs.cache-hit != 'true' && (steps.recipe.outputs.kind == 'make' || steps.recipe.outputs.kind == 'cmake')
         env:
           KIND: ${{ steps.recipe.outputs.kind }}
           SRC: cores/${{ matrix.core }}/${{ steps.recipe.outputs.dir }}
@@ -222,7 +252,7 @@ jobs:
       # (Dolphin, ScummVM). tools/vs-arm64.cmd calls vcvarsarm64.bat, the same
       # setup as the "ARM64 Native Tools Command Prompt".
       - name: Build (Visual Studio, CMake)
-        if: steps.recipe.outputs.kind == 'vs-cmake'
+        if: steps.cache.outputs.cache-hit != 'true' && steps.recipe.outputs.kind == 'vs-cmake'
         shell: cmd
         env:
           SRC: cores\${{ matrix.core }}\${{ steps.recipe.outputs.dir }}
@@ -244,7 +274,7 @@ jobs:
           cmake --build build || exit /b 1
 
       - name: Build (Visual Studio, make)
-        if: steps.recipe.outputs.kind == 'vs-make'
+        if: steps.cache.outputs.cache-hit != 'true' && steps.recipe.outputs.kind == 'vs-make'
         shell: cmd
         env:
           SRC: cores\${{ matrix.core }}\${{ steps.recipe.outputs.dir }}
@@ -262,6 +292,7 @@ jobs:
           make -C "%SRC%" -f "%MAKEFILE%" -j%NUMBER_OF_PROCESSORS% "VsInstallRoot=%VSROOT:\=/%" "VCCompilerToolsBinDir=%VCToolsInstallDir%bin\HostARM64" %EXTRA% || exit /b 1
 
       - name: Collect the DLL
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           roots=("cores/$CORE"); [ -d build ] && roots+=(build)
           dll=$(find "${roots[@]}" -name "${CORE}_libretro.dll" \
@@ -270,6 +301,7 @@ jobs:
           mkdir -p out && cp "$dll" out/
 
       - name: Check it is an Arm64 DLL with no extra runtime DLLs
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           dll="out/${CORE}_libretro.dll"
           llvm-objdump -f "$dll" | grep -q 'coff-arm64' \
