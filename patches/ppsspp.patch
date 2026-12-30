@@ -28,6 +28,23 @@ index a35b0ef..b3f44f5 100644
  
  #include <string>
  #include <cmath>
+diff --git a/ext/ffmpeg-build/CMakeLists.txt b/ext/ffmpeg-build/CMakeLists.txt
+index eab47aa..766613c 100644
+--- a/ext/ffmpeg-build/CMakeLists.txt
++++ b/ext/ffmpeg-build/CMakeLists.txt
+@@ -25,6 +25,12 @@ list(TRANSFORM FFMPEG_SOURCES PREPEND ${FFMPEG_SRC_DIR}/)
+ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS sources.mk)
+ 
+ add_library(ffmpeg STATIC ${FFMPEG_SOURCES})
++# Those if (CONFIG_...) and if (ARCH_...) blocks have to be dropped when each file is compiled.
++# With whole program optimization (/GL) MSVC leaves that to the link, which then looks for the
++# functions they name (ff_yuv2rgb_init_tables_ppc), so this library is built without it.
++if(MSVC)
++	set_target_properties(ffmpeg PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF)
++endif()
+ set_target_properties(ffmpeg PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+ 
+ # config.h is only for FFmpeg itself.
 diff --git a/ppsspp_config.h b/ppsspp_config.h
 index 61b733c..ba67858 100644
 --- a/ppsspp_config.h
