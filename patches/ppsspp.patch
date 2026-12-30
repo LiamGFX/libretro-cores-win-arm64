@@ -1,0 +1,31 @@
+diff --git a/Common/Render/Text/draw_text_uwp.cpp b/Common/Render/Text/draw_text_uwp.cpp
+index a35b0ef..b3f44f5 100644
+--- a/Common/Render/Text/draw_text_uwp.cpp
++++ b/Common/Render/Text/draw_text_uwp.cpp
+@@ -11,7 +11,8 @@
+ #include "Common/StringUtils.h"
+ #include "Common/File/Path.h"
+ 
+-#if defined(_WIN32)
++// As in draw_text_uwp.h: the libretro core has no text drawer of its own.
++#if defined(_WIN32) && !defined(__LIBRETRO__)
+ 
+ #include <string>
+ #include <cmath>
+diff --git a/ppsspp_config.h b/ppsspp_config.h
+index 61b733c..ba67858 100644
+--- a/ppsspp_config.h
++++ b/ppsspp_config.h
+@@ -126,9 +126,10 @@
+     #define PPSSPP_PLATFORM_OPENBSD 1
+ #endif
+ 
+-// Windows ARM/ARM64, Windows UWP (all) and the iOS app don't do GL at all. The iOS libretro core still does.
++// Windows ARM/ARM64, Windows UWP (all) and the iOS app don't do GL at all. The iOS libretro core still does,
++// and so does the Windows ARM64 libretro core: it opens no window, the frontend hands it the GL context.
+ #if PPSSPP_PLATFORM(WINDOWS)
+-#if PPSSPP_ARCH(ARM64) || PPSSPP_ARCH(ARM) || PPSSPP_PLATFORM(UWP)
++#if (PPSSPP_ARCH(ARM64) && !defined(__LIBRETRO__)) || PPSSPP_ARCH(ARM) || PPSSPP_PLATFORM(UWP)
+ // No GL
+ #else
+ #define PPSSPP_API_ANY_GL 1

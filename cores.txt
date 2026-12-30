@@ -147,4 +147,6 @@ melondsds|https://github.com/JesseTG/melonds-ds|cmake|.||
 #                        case, and CMake on Windows reports "ARM64"; this is
 #                        its own switch for naming the CPU. Build-only: picks
 #                        its Arm64 code and recompiler.
+# Built with patches/ppsspp.patch (see patches/README.md): OpenGL kept on
+# for the core, and one text-drawing file left out of it.
 ppsspp|https://github.com/hrydgard/ppsspp|vs-cmake|.||-DLIBRETRO=ON -DFORCED_CPU=aarch64

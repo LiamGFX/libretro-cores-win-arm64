@@ -106,3 +106,7 @@
 	path = cores/melondsds
 	url = https://github.com/JesseTG/melonds-ds
 	shallow = true
+[submodule "cores/ppsspp"]
+	path = cores/ppsspp
+	url = https://github.com/hrydgard/ppsspp
+	shallow = true
